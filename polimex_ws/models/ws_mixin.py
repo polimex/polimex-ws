@@ -26,6 +26,8 @@ import logging
 from datetime import timedelta
 
 from odoo import api, fields, models
+from odoo.exceptions import ConcurrencyError
+from odoo.service.model import PG_CONCURRENCY_EXCEPTIONS_TO_RETRY
 from odoo.tools import consteq
 
 _logger = logging.getLogger(__name__)
@@ -355,9 +357,22 @@ class PolimexWsMixin(models.AbstractModel):
         # device with a valid token churn connections and flood the ERROR log.
         # Roll the partial work back in a savepoint, log a warning, note it.
         # SPEC §9.2.
+        # What the transport itself has written (the presence stamp) goes to
+        # the database first: a savepoint sends the pending writes as it
+        # begins, and inside the "try" a failure of THOSE would be taken for
+        # a message the device got wrong.
+        self.env.cr.flush()
         try:
             with self.env.cr.savepoint():
                 handler(data)
+        except (*PG_CONCURRENCY_EXCEPTIONS_TO_RETRY, ConcurrencyError):
+            # Not the device's doing: another transaction wrote the same row
+            # at the same moment (the module's HTTP heartbeat stamps the row
+            # this message stamps too). Odoo replays the whole message
+            # (odoo/service/model.py, retrying), and only if the clash reaches
+            # it. Caught here, the transaction stays aborted, the note below
+            # fails in it and the socket is closed on a message that was fine.
+            raise
         except Exception:
             _logger.warning(
                 "WS: handler %r from device %s failed to process",
