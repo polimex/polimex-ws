@@ -316,9 +316,19 @@ class PolimexWsMixin(models.AbstractModel):
         # refused). This lets the firmware auto-heal land with no per-device step.
         heal_hello = bool(mtype == "hello" and device
                           and str(device.key or "") == "0000")
-        if (not device or not device.active or not device.ws_enabled
-                or not (key_ok or tofu_hello or heal_hello)):
+        if not device or not (key_ok or tofu_hello or heal_hello):
             self._ws_auth_failed(device, mtype)
+            if mtype == "hello":
+                self._ws_nack_hello(serial, k, device)
+            return
+        if not device.active or not device.ws_enabled:
+            # The key is right; the device is only switched off here (an
+            # archived module, a channel nobody turned on). It is refused, but
+            # it is not a wrong key: counted as one, every heartbeat of a
+            # module that is merely off ran up the count and ended in a
+            # "wrong key" warning about a key that was right.
+            _logger.debug("WS: frame (type %r) for switched-off device %s",
+                          mtype, serial)
             if mtype == "hello":
                 self._ws_nack_hello(serial, k, device)
             return
