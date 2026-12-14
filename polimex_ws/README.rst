@@ -35,6 +35,33 @@ Architecture
   inherits it).
 * One ``ir.websocket`` ingress with a per-app branch registry.
 
+Configuration
+=============
+
+The module has no screen of its own. It is installed with the Access Control
+or the IoT app, which need it. Two system parameters (Settings > Technical >
+System Parameters, developer mode) set it up for the whole database:
+
+#. ``polimex_ws.ws_fw_secret`` - the firmware secret of the Polimex build. While
+   it is empty, a device is accepted without the check that its firmware is
+   genuine, and a warning is written to the log at every connection; set it on
+   every production database.
+#. ``polimex_ws.ws_hb_interval`` - how often, in seconds, a device reports that it
+   is alive over the real-time connection (60 when not set).
+
+The older names ``hr_rfid.*`` and ``polimex_iot.*`` of the same parameters are
+still read, so a database set up before this module keeps working.
+
+Usage
+=====
+
+Nothing is done here by hand. A module or an IoT gateway with the real-time
+channel switched on (on its record in the Access Control or the IoT app)
+connects by itself; its record there shows whether it is online and when it
+was last heard. A device whose
+messages keep coming with a wrong key is refused, and the administrators are
+told once.
+
 Independence
 ============
 

@@ -113,12 +113,29 @@ class PolimexWsEndpoint(models.Model):
         help="The real-time settings changed and will be delivered on the next "
              "check-in.",
     )
-    ws_auth_fail_count = fields.Integer(copy=False)
-    ws_auth_fail_since = fields.Datetime(copy=False)
+    ws_auth_fail_count = fields.Integer(
+        string="Refused Messages (Wrong Key)",
+        copy=False,
+        help="How many real-time messages came with a wrong key within one "
+             "minute of the time below; after that minute the count starts "
+             "again. The administrators are told once when there are too many.",
+    )
+    ws_auth_fail_since = fields.Datetime(
+        string="Refused Since",
+        copy=False,
+        help="When the first message with a wrong key of the current count came.",
+    )
     # Anti-replay watermark for the secure hello: the highest `n`
     # (boot_count*65536 + seq) this device has proven; a hello with
     # n <= ws_last_n is a replay and is refused.
-    ws_last_n = fields.Integer(copy=False, default=0)
+    ws_last_n = fields.Integer(
+        string="Last Proven Connection Number",
+        copy=False,
+        default=0,
+        help="Number of the last connection the device proved with its "
+             "firmware. A connection with this number or a lower one is a "
+             "replay and is refused.",
+    )
 
     @api.model
     def _ws_get_or_create(self, serial):

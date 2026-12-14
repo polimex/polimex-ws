@@ -1,0 +1,263 @@
+# Translation of Odoo Server.
+# This file contains the translation of the following modules:
+# 	* polimex_ws
+#
+msgid ""
+msgstr ""
+"Project-Id-Version: Odoo Server 19.0\n"
+"Report-Msgid-Bugs-To: \n"
+"POT-Creation-Date: 2026-12-14 09:54+0000\n"
+"PO-Revision-Date: 2026-12-14 11:55\n"
+"Last-Translator: \n"
+"Language-Team: \n"
+"Language: bg\n"
+"MIME-Version: 1.0\n"
+"Content-Type: text/plain; charset=UTF-8\n"
+"Content-Transfer-Encoding: \n"
+"Plural-Forms: \n"
+
+#. module: polimex_ws
+#. odoo-python
+#: code:addons/polimex_ws/models/ws_mixin.py:0
+msgid "%(desc)s (%(data)s)"
+msgstr "%(desc)s (%(data)s)"
+
+#. module: polimex_ws
+#: model:ir.model.constraint,message:polimex_ws.constraint_polimex_ws_endpoint_serial_uniq
+msgid "A websocket endpoint for this serial already exists."
+msgstr "Вече съществува уебсокет крайна точка за този сериен номер."
+
+#. module: polimex_ws
+#: model:ir.model.fields,field_description:polimex_ws.field_polimex_ws_endpoint__create_uid
+msgid "Created by"
+msgstr "Създадено от"
+
+#. module: polimex_ws
+#: model:ir.model.fields,field_description:polimex_ws.field_polimex_ws_endpoint__create_date
+msgid "Created on"
+msgstr "Създадено на"
+
+#. module: polimex_ws
+#: model:ir.model.fields,field_description:polimex_ws.field_polimex_ws_endpoint__display_name
+#: model:ir.model.fields,field_description:polimex_ws.field_polimex_ws_mixin__display_name
+msgid "Display Name"
+msgstr "Име за показване"
+
+#. module: polimex_ws
+#: model:ir.model.fields,help:polimex_ws.field_polimex_ws_endpoint__ws_auth_fail_count
+msgid ""
+"How many real-time messages came with a wrong key within one minute of the "
+"time below; after that minute the count starts again. The administrators are"
+" told once when there are too many."
+msgstr ""
+"Колко съобщения в реално време са пристигнали с грешен ключ в рамките на "
+"една минута от посоченото по-долу време; след тази минута броячът започва "
+"отначало. Администраторите се уведомяват веднъж, когато те са твърде много."
+
+#. module: polimex_ws
+#: model:ir.model.fields,field_description:polimex_ws.field_polimex_ws_endpoint__id
+#: model:ir.model.fields,field_description:polimex_ws.field_polimex_ws_mixin__id
+msgid "ID"
+msgstr "ID"
+
+#. module: polimex_ws
+#: model:ir.model.fields,field_description:polimex_ws.field_polimex_ws_endpoint__key
+msgid "Key"
+msgstr "Ключ"
+
+#. module: polimex_ws
+#: model:ir.model.fields,field_description:polimex_ws.field_polimex_ws_endpoint__ws_last_n
+msgid "Last Proven Connection Number"
+msgstr "Последен потвърден номер на връзката"
+
+#. module: polimex_ws
+#: model:ir.model.fields,field_description:polimex_ws.field_polimex_ws_endpoint__ws_last_seen
+msgid "Last Real-time Activity"
+msgstr "Последна активност в реално време"
+
+#. module: polimex_ws
+#: model:ir.model.fields,field_description:polimex_ws.field_polimex_ws_endpoint__write_uid
+msgid "Last Updated by"
+msgstr "Последно актуализирано от"
+
+#. module: polimex_ws
+#: model:ir.model.fields,field_description:polimex_ws.field_polimex_ws_endpoint__write_date
+msgid "Last Updated on"
+msgstr "Последно актуализирано на"
+
+#. module: polimex_ws
+#: model:ir.model.fields,help:polimex_ws.field_polimex_ws_endpoint__ws_last_seen
+msgid "Last time the device sent anything over the real-time link."
+msgstr ""
+"Последния път, когато устройството е изпратило нещо по връзката в реално "
+"време."
+
+#. module: polimex_ws
+#: model:ir.model.fields,field_description:polimex_ws.field_polimex_ws_endpoint__ws_needs_provisioning
+msgid "Needs provisioning"
+msgstr "Нуждае се от инициализиране"
+
+#. module: polimex_ws
+#: model:ir.model.fields,help:polimex_ws.field_polimex_ws_endpoint__ws_last_n
+msgid ""
+"Number of the last connection the device proved with its firmware. A "
+"connection with this number or a lower one is a replay and is refused."
+msgstr ""
+"Номер на последната връзка, потвърдена от устройството с неговия фърмуер. "
+"Връзка с този или с по-нисък номер е повторно изпращане (replay) и се "
+"отхвърля."
+
+#. module: polimex_ws
+#: model:ir.model,name:polimex_ws.model_polimex_ws_mixin
+msgid "Polimex Secure WebSocket Transport (shared base)"
+msgstr "Polimex Secure WebSocket Transport (споделена основа)"
+
+#. module: polimex_ws
+#: model:ir.model,name:polimex_ws.model_polimex_ws_endpoint
+msgid "Polimex WebSocket Endpoint (per-serial shared credential)"
+msgstr ""
+"Polimex WebSocket крайна точка (споделен ключ за удостоверяване за всеки "
+"сериен номер)"
+
+#. module: polimex_ws
+#: model:ir.model.fields,field_description:polimex_ws.field_polimex_ws_endpoint__ws_proto
+msgid "Protocol Version"
+msgstr "Версия на протокола"
+
+#. module: polimex_ws
+#: model:ir.model.fields,field_description:polimex_ws.field_polimex_ws_endpoint__ws_enabled
+msgid "Real-time Channel"
+msgstr "Канал в реално време"
+
+#. module: polimex_ws
+#: model:ir.model.fields,field_description:polimex_ws.field_polimex_ws_endpoint__ws_online
+msgid "Real-time Online"
+msgstr "На линия в реално време"
+
+#. module: polimex_ws
+#. odoo-python
+#: code:addons/polimex_ws/models/ws_mixin.py:0
+msgid "Real-time channel disabled."
+msgstr "Каналът в реално време е изключен."
+
+#. module: polimex_ws
+#. odoo-python
+#: code:addons/polimex_ws/models/ws_mixin.py:0
+msgid "Real-time channel enabled."
+msgstr "Каналът в реално време е включен."
+
+#. module: polimex_ws
+#. odoo-python
+#: code:addons/polimex_ws/models/ws_mixin.py:0
+msgid ""
+"Real-time channel re-key armed: the next device check-in sets the new key."
+msgstr ""
+"Сменянето на ключа на канала в реално време е подготвено: при следващото "
+"обаждане на устройството ще бъде зададен новият ключ."
+
+#. module: polimex_ws
+#. odoo-python
+#: code:addons/polimex_ws/models/ws_mixin.py:0
+msgid ""
+"Real-time messages with an invalid channel key (%(n)d in the last minute)."
+msgstr ""
+"Съобщения в реално време с невалиден ключ на канала (%(n)d за последната "
+"минута)."
+
+#. module: polimex_ws
+#: model:ir.model.fields,help:polimex_ws.field_polimex_ws_endpoint__ws_proto
+msgid "Real-time protocol version negotiated on the last connection."
+msgstr "Версия на протокола в реално време, договорена при последната връзка."
+
+#. module: polimex_ws
+#: model:ir.model.fields,field_description:polimex_ws.field_polimex_ws_endpoint__ws_auth_fail_count
+msgid "Refused Messages (Wrong Key)"
+msgstr "Отхвърлени съобщения (грешен ключ)"
+
+#. module: polimex_ws
+#: model:ir.model.fields,field_description:polimex_ws.field_polimex_ws_endpoint__ws_auth_fail_since
+msgid "Refused Since"
+msgstr "Отхвърляни от"
+
+#. module: polimex_ws
+#: model:ir.model.fields,help:polimex_ws.field_polimex_ws_endpoint__key
+msgid ""
+"Security key for device authentication - the channel credential the device "
+"presents on the real-time connection. Blank or 0000 = not securely "
+"provisioned."
+msgstr ""
+"Ключ за сигурност при удостоверяване на устройството - данните за "
+"удостоверяване на канала, които устройството представя при връзката в реално"
+" време. Празен или 0000 = не е инициализирано сигурно."
+
+#. module: polimex_ws
+#: model:ir.model.fields,field_description:polimex_ws.field_polimex_ws_endpoint__serial
+msgid "Serial number"
+msgstr "Сериен номер"
+
+#. module: polimex_ws
+#: model:ir.model.fields,field_description:polimex_ws.field_polimex_ws_endpoint__ws_provision_pending
+msgid "Settings Pending Delivery"
+msgstr "Настройки, чакащи доставка"
+
+#. module: polimex_ws
+#: model:ir.model.fields,help:polimex_ws.field_polimex_ws_endpoint__ws_needs_provisioning
+msgid ""
+"The device has no secure key yet (blank or the insecure 0000 placeholder). "
+"Re-key it so it presents a real generated credential."
+msgstr ""
+"Устройството все още няма сигурен ключ (празен или несигурният запълващ "
+"0000). Сменете му ключа, за да представя наистина генерирани данни за "
+"удостоверяване."
+
+#. module: polimex_ws
+#: model:ir.model.fields,help:polimex_ws.field_polimex_ws_endpoint__ws_online
+msgid ""
+"The device is currently connected in real time (activity within the last two"
+" heartbeat intervals)."
+msgstr ""
+"Устройството е свързано в реално време в момента (активност през последните "
+"два интервала на сигнала за живот)."
+
+#. module: polimex_ws
+#: model:ir.model.fields,help:polimex_ws.field_polimex_ws_endpoint__serial
+msgid "The physical device serial this credential belongs to."
+msgstr ""
+"Серийният номер на физическото устройство, към което принадлежат тези данни "
+"за удостоверяване."
+
+#. module: polimex_ws
+#: model:ir.model.fields,help:polimex_ws.field_polimex_ws_endpoint__ws_provision_pending
+msgid ""
+"The real-time settings changed and will be delivered on the next check-in."
+msgstr ""
+"Настройките в реално време са променени и ще бъдат доставени при следващото "
+"обаждане на устройството."
+
+#. module: polimex_ws
+#: model:ir.model.fields,help:polimex_ws.field_polimex_ws_endpoint__ws_auth_fail_since
+msgid "When the first message with a wrong key of the current count came."
+msgstr ""
+"Кога е пристигнало първото съобщение с грешен ключ от текущото броене."
+
+#. module: polimex_ws
+#: model:ir.model.fields,help:polimex_ws.field_polimex_ws_endpoint__ws_enabled
+msgid "Whether the permanent real-time connection is enabled for this device."
+msgstr "Дали постоянната връзка в реално време е включена за това устройство."
+
+#. module: base
+#: model:ir.module.module,shortdesc:base.module_polimex_ws
+msgid "Polimex Secure WebSocket Transport"
+msgstr "Polimex Secure WebSocket Transport"
+
+#. module: base
+#: model:ir.module.module,summary:base.module_polimex_ws
+msgid ""
+"Shared secure-websocket transport base (device hello/HMAC auth, anti-replay,"
+" TOFU re-key, bus publish and tunnel ingress) reused by hr_rfid Access "
+"Control and Polimex IoT."
+msgstr ""
+"Споделена основа за сигурен уебсокет транспорт (hello съобщение и HMAC "
+"удостоверяване на устройството, защита от повторно изпращане (replay), TOFU "
+"смяна на ключа, публикуване в шината и входящ трафик на тунела), използвана "
+"от hr_rfid Контрол на достъпа и Polimex IoT."
