@@ -2,9 +2,9 @@
 {
     "name": "Polimex Secure WebSocket Transport",
     "summary": "Shared secure-websocket transport base (device hello/HMAC auth, "
-               "anti-replay, TOFU re-key, bus publish and tunnel ingress) reused "
-               "by hr_rfid Access Control and Polimex IoT.",
-    "version": "19.0.1.4.4",
+    "anti-replay, TOFU re-key, bus publish and tunnel ingress) reused "
+    "by hr_rfid Access Control and Polimex IoT.",
+    "version": "19.0.1.5.0",
     "category": "Technical",
     "author": "Polimex Dev Team",
     "website": "https://polimex.co",

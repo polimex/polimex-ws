@@ -14,6 +14,7 @@ stays on the host records. It inherits ``polimex.ws.mixin`` purely to reuse the
 presence compute/search + the config-parameter helpers - the transport dispatch
 methods on the mixin are never called on an endpoint (they run on the hosts).
 """
+
 from odoo import api, fields, models
 
 
@@ -36,8 +37,8 @@ class PolimexWsEndpoint(models.Model):
         help="The physical device serial this credential belongs to.",
     )
     _serial_uniq = models.Constraint(
-        "UNIQUE(serial)",
-        "A websocket endpoint for this serial already exists.")
+        "UNIQUE(serial)", "A websocket endpoint for this serial already exists."
+    )
 
     # default=False (UNPROVISIONED) - NOT '0000' (owner + FW-Q26, 2026-07-19).
     # '0000' is a legacy/insecure placeholder, never a valid minted credential
@@ -50,20 +51,19 @@ class PolimexWsEndpoint(models.Model):
     # No tracking= here: the endpoint is not a mail.thread; the hosts post audit
     # notes through the mixin's action_ws_* / _ws_check_hello.
     key = fields.Char(
-        string="Key",
         size=4,
         index=True,
         default=False,
         help="Security key for device authentication - the channel credential "
-             "the device presents on the real-time connection. Blank or 0000 = "
-             "not securely provisioned.",
+        "the device presents on the real-time connection. Blank or 0000 = "
+        "not securely provisioned.",
     )
     ws_needs_provisioning = fields.Boolean(
         string="Needs provisioning",
         compute="_compute_ws_needs_provisioning",
         search="_search_ws_needs_provisioning",
         help="The device has no secure key yet (blank or the insecure 0000 "
-             "placeholder). Re-key it so it presents a real generated credential.",
+        "placeholder). Re-key it so it presents a real generated credential.",
     )
 
     @api.depends("key")
@@ -84,8 +84,7 @@ class PolimexWsEndpoint(models.Model):
     # ------------------------------------------------------------------
     ws_enabled = fields.Boolean(
         string="Real-time Channel",
-        help="Whether the permanent real-time connection is enabled for this "
-             "device.",
+        help="Whether the permanent real-time connection is enabled for this device.",
         default=False,
     )
     ws_proto = fields.Integer(
@@ -105,20 +104,20 @@ class PolimexWsEndpoint(models.Model):
         compute="_compute_ws_online",
         search="_search_ws_online",
         help="The device is currently connected in real time (activity within "
-             "the last two heartbeat intervals).",
+        "the last two heartbeat intervals).",
     )
     ws_provision_pending = fields.Boolean(
         string="Settings Pending Delivery",
         copy=False,
         help="The real-time settings changed and will be delivered on the next "
-             "check-in.",
+        "check-in.",
     )
     ws_auth_fail_count = fields.Integer(
         string="Refused Messages (Wrong Key)",
         copy=False,
         help="How many real-time messages came with a wrong key within one "
-             "minute of the time below; after that minute the count starts "
-             "again. The administrators are told once when there are too many.",
+        "minute of the time below; after that minute the count starts "
+        "again. The administrators are told once when there are too many.",
     )
     ws_auth_fail_since = fields.Datetime(
         string="Refused Since",
@@ -133,8 +132,8 @@ class PolimexWsEndpoint(models.Model):
         copy=False,
         default=0,
         help="Number of the last connection the device proved with its "
-             "firmware. A connection with this number or a lower one is a "
-             "replay and is refused.",
+        "firmware. A connection with this number or a lower one is a "
+        "replay and is refused.",
     )
 
     @api.model

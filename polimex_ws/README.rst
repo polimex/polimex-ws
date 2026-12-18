@@ -62,6 +62,13 @@ was last heard. A device whose
 messages keep coming with a wrong key is refused, and the administrators are
 told once.
 
+When a device record is made anew - an administrator deletes it and adds it
+again, or a test database is recreated from production - the new record has no
+key yet while the device may still be connected. Odoo then asks the device to
+introduce itself again; the device proves itself with its firmware secret, its
+key is taken over and it is back online within seconds, without anyone
+restarting it.
+
 Independence
 ============
 

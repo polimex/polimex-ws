@@ -22,15 +22,23 @@ the first host to migrate seeds the endpoint; a later host only fills fields the
 endpoint still has NULL, and logs a warning if it holds a DIFFERENT non-empty
 key (the rare genuine double-key divergence).
 """
+
 import logging
+
+from psycopg2 import sql
 
 _logger = logging.getLogger(__name__)
 
 # Endpoint credential/presence columns that may exist on a host table and must
 # be carried over. serial is handled separately (the dedup key).
 _EP_COLS = (
-    "key", "ws_enabled", "ws_proto", "ws_last_seen",
-    "ws_provision_pending", "ws_auth_fail_count", "ws_auth_fail_since",
+    "key",
+    "ws_enabled",
+    "ws_proto",
+    "ws_last_seen",
+    "ws_provision_pending",
+    "ws_auth_fail_count",
+    "ws_auth_fail_since",
     "ws_last_n",
 )
 
@@ -48,23 +56,31 @@ def link_host(cr, host_table):
     """Create/reuse one endpoint per serial for every host row and set
     endpoint_id. Idempotent: rows already linked are skipped."""
     if not _col_exists(cr, host_table, "serial"):
-        _logger.warning("polimex_ws migration: %s has no serial column - skip",
-                        host_table)
+        _logger.warning(
+            "polimex_ws migration: %s has no serial column - skip", host_table
+        )
         return
     # The endpoint_id column is added by the ORM schema sync AFTER pre-migrate;
     # create it early so we can populate it now.
+    table = sql.Identifier(host_table)
     cr.execute(
-        'ALTER TABLE "%s" ADD COLUMN IF NOT EXISTS endpoint_id integer'
-        % host_table)
+        sql.SQL("ALTER TABLE {} ADD COLUMN IF NOT EXISTS endpoint_id integer").format(
+            table
+        )
+    )
     present = [c for c in _EP_COLS if _col_exists(cr, host_table, c)]
-    select_cols = ", ".join(['"%s"' % c for c in ["id", "serial"] + present])
     cr.execute(
-        'SELECT %s FROM "%s" WHERE endpoint_id IS NULL' % (select_cols, host_table))
+        sql.SQL("SELECT {} FROM {} WHERE endpoint_id IS NULL").format(
+            sql.SQL(", ").join(map(sql.Identifier, ["id", "serial", *present])),
+            table,
+        )
+    )
     rows = cr.fetchall()
     linked = created = 0
+    endpoints = set()
     for row in rows:
         host_id, serial = row[0], row[1]
-        vals = dict(zip(present, row[2:]))
+        vals = dict(zip(present, row[2:], strict=True))
         if serial:
             ep_id = _get_or_create_endpoint(cr, serial, vals)
             created += ep_id[1]
@@ -74,45 +90,68 @@ def link_host(cr, host_table):
             ep_id = _insert_endpoint(cr, None, vals)
             created += 1
         cr.execute(
-            'UPDATE "%s" SET endpoint_id = %%s WHERE id = %%s' % host_table,
-            (ep_id, host_id))
+            sql.SQL("UPDATE {} SET endpoint_id = %s WHERE id = %s").format(table),
+            (ep_id, host_id),
+        )
         linked += 1
-    _logger.info("polimex_ws migration: linked %s %s row(s) to %s endpoint(s) "
-                 "(%s newly created)", linked, host_table, linked, created)
+        endpoints.add(ep_id)
+    _logger.info(
+        "polimex_ws migration: linked %s %s row(s) to %s endpoint(s) "
+        "(%s newly created)",
+        linked,
+        host_table,
+        len(endpoints),
+        created,
+    )
 
 
 def _get_or_create_endpoint(cr, serial, vals):
     """Return (endpoint_id, created_flag). On a pre-existing endpoint (shared
     serial), fill any NULL column from vals and warn on a divergent key."""
-    cr.execute("SELECT id, key FROM polimex_ws_endpoint WHERE serial = %s",
-               (str(serial),))
+    cr.execute(
+        "SELECT id, key FROM polimex_ws_endpoint WHERE serial = %s", (str(serial),)
+    )
     found = cr.fetchone()
     if not found:
         return _insert_endpoint(cr, serial, vals), 1
     ep_id, ep_key = found
     incoming_key = vals.get("key")
-    if (incoming_key and ep_key and incoming_key != ep_key):
+    if incoming_key and ep_key and incoming_key != ep_key:
         _logger.warning(
             "polimex_ws migration: serial %s has divergent keys across hosts "
             "(endpoint=%r, host=%r); keeping the first (endpoint) value. Review "
-            "and re-key if needed.", serial, ep_key, incoming_key)
+            "and re-key if needed.",
+            serial,
+            ep_key,
+            incoming_key,
+        )
     # Fill only columns the endpoint still has NULL (first-writer wins otherwise).
     fill = {c: v for c, v in vals.items() if v is not None}
     if fill:
-        sets = ", ".join('"%s" = COALESCE("%s", %%s)' % (c, c) for c in fill)
+        sets = sql.SQL(", ").join(
+            sql.SQL("{column} = COALESCE({column}, %s)").format(
+                column=sql.Identifier(c)
+            )
+            for c in fill
+        )
         cr.execute(
-            'UPDATE polimex_ws_endpoint SET %s WHERE id = %%s' % sets,
-            list(fill.values()) + [ep_id])
+            sql.SQL("UPDATE polimex_ws_endpoint SET {} WHERE id = %s").format(sets),
+            [*fill.values(), ep_id],
+        )
     return ep_id, 0
 
 
 def _insert_endpoint(cr, serial, vals):
-    cols = ["serial"] + list(vals.keys())
-    placeholders = ", ".join(["%s"] * len(cols))
-    params = [str(serial) if serial is not None else None] + list(vals.values())
+    cols = ["serial", *vals]
+    params = [str(serial) if serial is not None else None, *vals.values()]
     cr.execute(
-        'INSERT INTO polimex_ws_endpoint (%s, create_uid, create_date, '
-        'write_uid, write_date) VALUES (%s, 1, now(), 1, now()) RETURNING id'
-        % (", ".join('"%s"' % c for c in cols), placeholders),
-        params)
+        sql.SQL(
+            "INSERT INTO polimex_ws_endpoint ({}, create_uid, create_date, "
+            "write_uid, write_date) VALUES ({}, 1, now(), 1, now()) RETURNING id"
+        ).format(
+            sql.SQL(", ").join(map(sql.Identifier, cols)),
+            sql.SQL(", ").join(sql.Placeholder() * len(cols)),
+        ),
+        params,
+    )
     return cr.fetchone()[0]

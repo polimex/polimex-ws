@@ -20,6 +20,7 @@ disable semantics) are expressed as small overridable hooks - see the
 ``# --- hooks ---`` section; everything else is byte-behaviour-identical to the
 two copies this mixin replaces.
 """
+
 import hashlib
 import hmac
 import logging
@@ -96,6 +97,10 @@ WS_HELLO_VALIDATED_KEY = "polimex_ws.hello_validated"
 # ---------------------------------------------------------------------------
 HELLO_ACK = "hr_rfid.hello_ack"
 BYE = "hr_rfid.bye"
+# SPEC §6.7: the firmware answers a sync with a fresh hello on the open socket
+# (esp32 modules/OdooWs OdooWsService.cpp on_sync, debounced 5 s; payload
+# parsed by OdooWsProto.h parse_sync - only the optional pending_cmds).
+SYNC = "hr_rfid.sync"
 TN_OPEN = "hr_rfid.tn_open"
 TN_TX = "hr_rfid.tn_tx"
 TN_CLOSE = "hr_rfid.tn_close"
@@ -125,8 +130,10 @@ class PolimexWsMixin(models.AbstractModel):
     def _ws_hb_interval(self):
         """Heartbeat interval (seconds) advertised to devices (SPEC §6.1)."""
         param = self._ws_get_param(
-            WS_HB_INTERVAL_PARAM, WS_HB_INTERVAL_PARAM_FALLBACKS,
-            WS_HB_INTERVAL_DEFAULT_S)
+            WS_HB_INTERVAL_PARAM,
+            WS_HB_INTERVAL_PARAM_FALLBACKS,
+            WS_HB_INTERVAL_DEFAULT_S,
+        )
         try:
             return max(10, int(param))
         except (TypeError, ValueError):
@@ -142,7 +149,8 @@ class PolimexWsMixin(models.AbstractModel):
         threshold = self._ws_online_threshold()
         for rec in self:
             rec.ws_online = bool(
-                rec.ws_enabled and rec.ws_last_seen and rec.ws_last_seen >= threshold)
+                rec.ws_enabled and rec.ws_last_seen and rec.ws_last_seen >= threshold
+            )
 
     def _search_ws_online(self, operator, value):
         if operator not in ("=", "!=") or not isinstance(value, bool):
@@ -151,8 +159,13 @@ class PolimexWsMixin(models.AbstractModel):
         threshold = self._ws_online_threshold()
         if online:
             return ["&", ("ws_enabled", "=", True), ("ws_last_seen", ">=", threshold)]
-        return ["|", ("ws_enabled", "=", False), "|",
-                ("ws_last_seen", "=", False), ("ws_last_seen", "<", threshold)]
+        return [
+            "|",
+            ("ws_enabled", "=", False),
+            "|",
+            ("ws_last_seen", "=", False),
+            ("ws_last_seen", "<", threshold),
+        ]
 
     def _ws_touch(self):
         """Record upstream activity (any device message updates presence)."""
@@ -175,11 +188,22 @@ class PolimexWsMixin(models.AbstractModel):
             # the host vals (it only does that when IT auto-creates the delegate),
             # so we move them onto the shared endpoint ourselves.
             deleg = {
-                name for name, f in Endpoint._fields.items()
-                if getattr(f, "store", False) and not f.compute and not f.related
-                and name not in (
-                    "id", "serial", "display_name", "create_uid", "create_date",
-                    "write_uid", "write_date", "__last_update")
+                name
+                for name, f in Endpoint._fields.items()
+                if getattr(f, "store", False)
+                and not f.compute
+                and not f.related
+                and name
+                not in (
+                    "id",
+                    "serial",
+                    "display_name",
+                    "create_uid",
+                    "create_date",
+                    "write_uid",
+                    "write_date",
+                    "__last_update",
+                )
             }
             for vals in vals_list:
                 if vals.get("endpoint_id"):
@@ -244,9 +268,12 @@ class PolimexWsMixin(models.AbstractModel):
         adopts (:meth:`_ws_check_hello`). No server-issued token to rotate."""
         for rec in self:
             rec.sudo().write({"key": False, "ws_provision_pending": True})
-            rec.message_post(body=self.env._(
-                "Real-time channel re-key armed: the next device check-in "
-                "sets the new key."))
+            rec.message_post(
+                body=self.env._(
+                    "Real-time channel re-key armed: the next device check-in "
+                    "sets the new key."
+                )
+            )
         return True
 
     # ------------------------------------------------------------------
@@ -261,7 +288,10 @@ class PolimexWsMixin(models.AbstractModel):
         self.ensure_one()
         rec = self.sudo()
         return "%s#%s#%s" % (
-            self._ws_channel_prefix(), rec.serial, self._ws_channel_key())
+            self._ws_channel_prefix(),
+            rec.serial,
+            self._ws_channel_key(),
+        )
 
     def _ws_send(self, mtype, payload):
         """Publish ``mtype``/``payload`` on this device's bus channel.
@@ -298,15 +328,17 @@ class PolimexWsMixin(models.AbstractModel):
         if not (serial and k and isinstance(mtype, str)):
             _logger.debug("WS: malformed frame (missing s/k/t): %r", data)
             return
-        device = self.sudo().with_context(active_test=False).search(
-            [("serial", "=", str(serial))], limit=1)
+        device = (
+            self.sudo()
+            .with_context(active_test=False)
+            .search([("serial", "=", str(serial))], limit=1)
+        )
         # proto 3 auth: the channel credential is the device `key` (`k`). Every
         # frame must key-match the stored key, EXCEPT a hello from a keyless
         # device (never-contacted or re-keyed) - a TOFU candidate whose key is
         # adopted inside _ws_check_hello, but ONLY after the firmware HMAC over
         # s|k|n verifies (so a network peer cannot seed a key without FW_SECRET).
-        key_ok = (device and device.key
-                  and consteq(device.key.upper(), str(k).upper()))
+        key_ok = device and device.key and consteq(device.key.upper(), str(k).upper())
         tofu_hello = bool(mtype == "hello" and device and not device.key)
         # G1 heal: a device whose STORED key is the insecure '0000' placeholder
         # may send a hello even with a DIFFERENT key - the secure hello then
@@ -314,12 +346,15 @@ class PolimexWsMixin(models.AbstractModel):
         # _ws_check_hello) or keeps it 0000. A REAL stored key is never
         # overridable this way (a key mismatch on a provisioned device stays
         # refused). This lets the firmware auto-heal land with no per-device step.
-        heal_hello = bool(mtype == "hello" and device
-                          and str(device.key or "") == "0000")
+        heal_hello = bool(
+            mtype == "hello" and device and str(device.key or "") == "0000"
+        )
         if not device or not (key_ok or tofu_hello or heal_hello):
             self._ws_auth_failed(device, mtype)
             if mtype == "hello":
                 self._ws_nack_hello(serial, k, device)
+            else:
+                self._ws_ask_for_hello(serial, k, device)
             return
         if not device.active or not device.ws_enabled:
             # The key is right; the device is only switched off here (an
@@ -327,8 +362,9 @@ class PolimexWsMixin(models.AbstractModel):
             # it is not a wrong key: counted as one, every heartbeat of a
             # module that is merely off ran up the count and ended in a
             # "wrong key" warning about a key that was right.
-            _logger.debug("WS: frame (type %r) for switched-off device %s",
-                          mtype, serial)
+            _logger.debug(
+                "WS: frame (type %r) for switched-off device %s", mtype, serial
+            )
             if mtype == "hello":
                 self._ws_nack_hello(serial, k, device)
             return
@@ -345,8 +381,9 @@ class PolimexWsMixin(models.AbstractModel):
             # Unsupported protocol: answer only a hello (SPEC §9.2), drop
             # anything else silently.
             if mtype == "hello":
-                device._ws_send(HELLO_ACK, {
-                    "ok": False, "err": "proto", "proto": WS_PROTO_VERSION})
+                device._ws_send(
+                    HELLO_ACK, {"ok": False, "err": "proto", "proto": WS_PROTO_VERSION}
+                )
             return
         if mtype == "hello" and not device._ws_check_hello(data):
             # The secure-hello identity (firmware HMAC + counter, + key adoption
@@ -386,10 +423,13 @@ class PolimexWsMixin(models.AbstractModel):
         except Exception:
             _logger.warning(
                 "WS: handler %r from device %s failed to process",
-                mtype, serial, exc_info=True)
+                mtype,
+                serial,
+                exc_info=True,
+            )
             self._ws_report_sys_ev(
-                device, "Real-time message could not be processed",
-                {"t": mtype})
+                device, "Real-time message could not be processed", {"t": mtype}
+            )
         if mtype == "hello" and self._ws_fw_secret():
             # Re-arm the per-frame validation marker for the SIBLING branch of
             # a co-installed system: the handler savepoint above just wiped
@@ -403,7 +443,8 @@ class PolimexWsMixin(models.AbstractModel):
     def _ws_fw_secret(self):
         """The build-wide FW_SECRET (canonical param, then legacy fallbacks)."""
         return self._ws_get_param(
-            WS_FW_SECRET_PARAM, WS_FW_SECRET_PARAM_FALLBACKS, False)
+            WS_FW_SECRET_PARAM, WS_FW_SECRET_PARAM_FALLBACKS, False
+        )
 
     def _ws_hello_frame_id(self, data):
         """Identity of a hello wire frame for the transaction-scoped validation
@@ -416,8 +457,7 @@ class PolimexWsMixin(models.AbstractModel):
         malformed-counter guard rejects such a frame)."""
         self.ensure_one()
         rec = self.sudo()
-        endpoint_id = (
-            rec.endpoint_id.id if "endpoint_id" in rec._fields else rec.id)
+        endpoint_id = rec.endpoint_id.id if "endpoint_id" in rec._fields else rec.id
         try:
             n = int(data.get("n"))
         except (TypeError, ValueError):
@@ -437,8 +477,9 @@ class PolimexWsMixin(models.AbstractModel):
         ``Callbacks``)."""
         frame_id = self._ws_hello_frame_id(data)
         if frame_id:
-            self.env.cr.precommit.data.setdefault(
-                WS_HELLO_VALIDATED_KEY, set()).add(frame_id)
+            self.env.cr.precommit.data.setdefault(WS_HELLO_VALIDATED_KEY, set()).add(
+                frame_id
+            )
 
     def _ws_check_hello(self, data):
         """Secure-hello identity for proto 3 (SPEC §5.1).
@@ -462,18 +503,21 @@ class PolimexWsMixin(models.AbstractModel):
             _logger.warning(
                 "WS: %s is not set - accepting hello from %s WITHOUT the "
                 "firmware authenticity check. Set the parameter in "
-                "production.", WS_FW_SECRET_PARAM, rec.serial)
+                "production.",
+                WS_FW_SECRET_PARAM,
+                rec.serial,
+            )
             # No proof to verify a key adoption/heal: pass ONLY when the presented
             # key already MATCHES the stored one (an established device). A keyless
             # TOFU adoption OR a legacy-0000 -> new-key HEAL is a key CHANGE and
             # must NOT proceed without the HMAC (a 0000 device is reachable via
             # heal_hello even with a different key, so bool(rec.key) alone would
             # wrongly accept an unproven re-key).
-            return bool(rec.key) and consteq(
-                str(rec.key).upper(), wire_k.upper())
+            return bool(rec.key) and consteq(str(rec.key).upper(), wire_k.upper())
         frame_id = self._ws_hello_frame_id(data)
         if frame_id and frame_id in self.env.cr.precommit.data.get(
-                WS_HELLO_VALIDATED_KEY, ()):
+            WS_HELLO_VALIDATED_KEY, ()
+        ):
             # This exact frame (same endpoint, n AND auth) was already
             # crypto-verified by the OTHER branch of a co-installed system in
             # THIS transaction; the shared watermark already covers its n, so
@@ -498,8 +542,12 @@ class PolimexWsMixin(models.AbstractModel):
         try:
             n = int(data.get("n"))
         except (TypeError, ValueError):
-            _logger.warning("WS: hello REJECTED for %s - malformed counter %r "
-                            "(expected an integer 'n').", rec.serial, data.get("n"))
+            _logger.warning(
+                "WS: hello REJECTED for %s - malformed counter %r "
+                "(expected an integer 'n').",
+                rec.serial,
+                data.get("n"),
+            )
             return False
         if n <= rec.ws_last_n:
             _logger.warning(
@@ -508,12 +556,15 @@ class PolimexWsMixin(models.AbstractModel):
                 "prior/higher n was recorded, or the device rebooted to a lower "
                 "counter). NOT an auth failure. To recover on the bench, clear "
                 "ws_last_n on this endpoint (re-key or reset it below the "
-                "device's n).", rec.serial, n, rec.ws_last_n)
+                "device's n).",
+                rec.serial,
+                n,
+                rec.ws_last_n,
+            )
             return False
         expected = hmac.new(
-            secret.encode(),
-            ("%s|%s|%s" % (wire_s, wire_k, n)).encode(),
-            hashlib.sha256).hexdigest()
+            secret.encode(), ("%s|%s|%s" % (wire_s, wire_k, n)).encode(), hashlib.sha256
+        ).hexdigest()
         auth = data.get("auth")
         if not (auth and hmac.compare_digest(expected, str(auth).lower())):
             _logger.warning(
@@ -521,7 +572,12 @@ class PolimexWsMixin(models.AbstractModel):
                 "not verify). Almost always the firmware's ODOO_WS_FW_SECRET "
                 "differs from Odoo's (%s), OR the 'k' term differs from the "
                 "stored key. s=%s k=%s n=%s. NOT a dropped/missing hello.",
-                rec.serial, WS_FW_SECRET_PARAM, wire_s, wire_k, n)
+                rec.serial,
+                WS_FW_SECRET_PARAM,
+                wire_s,
+                wire_k,
+                n,
+            )
             return False
         # Adopt / TOFU / HEAL. A device with NO stored key (never provisioned) OR
         # the insecure '0000' placeholder adopts the HMAC-proven NON-zero key it
@@ -538,17 +594,24 @@ class PolimexWsMixin(models.AbstractModel):
                         "WS: device %s presented the insecure key %r on an "
                         "authenticated hello - NOT adopting; the device needs "
                         "provisioning with a real generated key.",
-                        rec.serial, wire_k)
+                        rec.serial,
+                        wire_k,
+                    )
                     return False
                 # legacy '0000' device still presenting '0000' (not yet healed):
                 # keep it working, still flagged needs-provisioning.
             elif rec.key:
-                _logger.info("WS: healed device %s from the insecure 0000 to a "
-                             "real key on an authenticated hello (G1)", rec.serial)
+                _logger.info(
+                    "WS: healed device %s from the insecure 0000 to a "
+                    "real key on an authenticated hello (G1)",
+                    rec.serial,
+                )
                 rec.key = wire_k
             else:
-                _logger.info("WS: adopted key for device %s on an authenticated "
-                             "hello (TOFU)", rec.serial)
+                _logger.info(
+                    "WS: adopted key for device %s on an authenticated hello (TOFU)",
+                    rec.serial,
+                )
                 rec.key = wire_k
         rec.ws_last_n = n
         self._ws_hello_mark_validated(data)
@@ -558,17 +621,60 @@ class PolimexWsMixin(models.AbstractModel):
     def _ws_nack_hello(self, serial, k, device):
         """Explicit auth refusal for a hello - and ONLY a hello. Without it a
         refused device sits deaf-mute on a live socket and never falls back to
-        HTTP. The nack goes to the CLAIMED channel (serial+key exactly as
-        presented) - the only channel the refused peer is subscribed to.
-        Rate-limited by the shared auth-fail window; an unknown serial gets no
-        nack (never a nack for a device that is not ours)."""
+        HTTP. Sent to the claimed channel (_ws_send_claimed); an unknown serial
+        gets no nack (never a nack for a device that is not ours)."""
+        self._ws_send_claimed(
+            serial,
+            k,
+            device,
+            HELLO_ACK,
+            {"ok": False, "err": "auth", "proto": WS_PROTO_VERSION},
+        )
+
+    @api.model
+    def _ws_ask_for_hello(self, serial, k, device):
+        """Ask a device that talks on an open socket to say hello again - only
+        when that hello can succeed: the record is ours and switched on, it
+        needs provisioning (no key yet, or the insecure '0000' placeholder),
+        the device presents a real key, and the firmware secret is set - so
+        _ws_check_hello can prove the presented key and adopt it (TOFU / G1
+        heal). Without the secret a keyless record never adopts a key, and a
+        record with a real key of its own refuses a different one anyway.
+
+        Why: when the record is made anew (a test database recreated from
+        production, an administrator deleting and re-adding the device) the
+        device keeps its socket and sends only heartbeats, which carry no reply
+        in proto 3. It never learns they are refused and stays deaf until the
+        socket drops by itself. The firmware answers a sync with a hello (SPEC
+        §6.7), so nothing in the protocol changes.
+
+        Bounded per open socket: if that hello is refused all the same, its
+        nack makes the firmware leave the socket and dial again later
+        (OdooWsService.cpp on_hello_ack, OdooWsFsm.h Mode::WS on AUTH_FAIL:
+        stop_client + schedule_reprobe), and a
+        new socket starts with a hello of its own."""
+        if not device:
+            return
+        rec = device.sudo()
+        if not (rec.active and rec.ws_enabled and rec.ws_needs_provisioning):
+            return
+        if not k or str(k) == "0000" or not self._ws_fw_secret():
+            return
+        self._ws_send_claimed(serial, k, device, SYNC, {"pending_cmds": 0})
+
+    @api.model
+    def _ws_send_claimed(self, serial, k, device, mtype, payload):
+        """Publish to the CLAIMED channel (serial + key exactly as presented) -
+        the only channel a device whose frame was refused listens on.
+        Rate-limited by the shared auth-fail window; nothing for an unknown
+        serial."""
         if not device:
             return
         if device.sudo().ws_auth_fail_count >= WS_AUTH_FAIL_THRESHOLD:
             return
         self.env["bus.bus"]._sendone(
-            "%s#%s#%s" % (device._ws_channel_prefix(), serial, k), HELLO_ACK,
-            {"ok": False, "err": "auth", "proto": WS_PROTO_VERSION})
+            "%s#%s#%s" % (device._ws_channel_prefix(), serial, k), mtype, payload
+        )
 
     @api.model
     def _ws_report_sys_ev(self, device, description, post_data):
@@ -645,7 +751,8 @@ class PolimexWsMixin(models.AbstractModel):
     def _ws_channel_prefix(self):
         """Bus-channel prefix for this branch (``hr_rfid`` / ``polimex_iot``)."""
         raise NotImplementedError(
-            "a polimex.ws.mixin host must define _ws_channel_prefix()")
+            "a polimex.ws.mixin host must define _ws_channel_prefix()"
+        )
 
     def _ws_channel_key(self):
         """The key segment of the channel name. Base: the stored key verbatim.
@@ -678,17 +785,23 @@ class PolimexWsMixin(models.AbstractModel):
         """Persist a diagnostic in the branch's own sink. Base: post it on the
         record's chatter (mail.thread). AC overrides to use its event.system."""
         self.ensure_one()
-        self.message_post(body=self.env._(
-            "%(desc)s (%(data)s)", desc=description,
-            data=repr(post_data)[:200]))
+        self.message_post(
+            body=self.env._(
+                "%(desc)s (%(data)s)", desc=description, data=repr(post_data)[:200]
+            )
+        )
 
     def _ws_auth_fail_notify(self, count, mtype):
         """Notify the operator once the auth-fail threshold is hit. Base: chatter
         note. AC overrides to use its event.system."""
         self.ensure_one()
-        self.message_post(body=self.env._(
-            "Real-time messages with an invalid channel key "
-            "(%(n)d in the last minute).", n=count))
+        self.message_post(
+            body=self.env._(
+                "Real-time messages with an invalid channel key "
+                "(%(n)d in the last minute).",
+                n=count,
+            )
+        )
 
     def _ws_before_disable(self):
         """Branch action before the disable flag is written (AC: send bye)."""
