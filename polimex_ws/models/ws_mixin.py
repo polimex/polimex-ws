@@ -27,7 +27,7 @@ import logging
 from datetime import timedelta
 
 from odoo import api, fields, models
-from odoo.exceptions import ConcurrencyError
+from odoo.exceptions import AccessError, ConcurrencyError
 from odoo.service.model import PG_CONCURRENCY_EXCEPTIONS_TO_RETRY
 from odoo.tools import consteq
 
@@ -39,6 +39,11 @@ _logger = logging.getLogger(__name__)
 # ---------------------------------------------------------------------------
 WS_PROTO_VERSION = 3
 WS_PROTO_SUPPORTED = (3,)
+# The newest version of this server (ws_proto4.py); named to a device that
+# speaks one it does not know. Never 3: a device that knows version 4 takes
+# "3" for an older server and goes back to the old protocol, and a stranger
+# can call for this answer with nothing but the serial number and short key.
+WS_PROTO_4 = 4
 
 # HMAC secret shared with the firmware build (out-of-band; NOT in any spec).
 # FW_SECRET is a build-time global #define - ONE shared value for every device
@@ -207,6 +212,7 @@ class PolimexWsMixin(models.AbstractModel):
             }
             for vals in vals_list:
                 if vals.get("endpoint_id"):
+                    self._ws_refuse_chosen_endpoint()
                     continue
                 serial = vals.get("serial")
                 if not serial:
@@ -214,13 +220,24 @@ class PolimexWsMixin(models.AbstractModel):
                     # auto-create a fresh, private endpoint for this host.
                     continue
                 endpoint = Endpoint._ws_get_or_create(str(serial))
+                endpoint._ws_check_companies()
                 ep_vals = {k: vals.pop(k) for k in list(vals) if k in deleg}
                 if ep_vals:
                     endpoint.write(ep_vals)
                 vals["endpoint_id"] = endpoint.id
         return super().create(vals_list)
 
+    def _ws_refuse_chosen_endpoint(self):
+        """The connection follows the serial number. Chosen by hand it would
+        join the record to somebody else's device."""
+        if not self.env.su:
+            raise AccessError(
+                self.env._("The connection of a device follows its serial number.")
+            )
+
     def write(self, vals):
+        if "endpoint_id" in self._fields and "endpoint_id" in vals:
+            self._ws_refuse_chosen_endpoint()
         res = super().write(vals)
         # Serial assigned/changed after create (e.g. discovery fills it in on a
         # placeholder record): dedup onto the shared endpoint for that serial.
@@ -234,7 +251,9 @@ class PolimexWsMixin(models.AbstractModel):
                     continue
                 shared = Endpoint._ws_get_or_create(str(rec.serial))
                 if rec.endpoint_id.id != shared.id:
+                    shared._ws_check_companies()
                     rec.sudo().endpoint_id = shared.id
+                    rec._ws_drop_old_approval()
         return res
 
     # ------------------------------------------------------------------
@@ -287,11 +306,17 @@ class PolimexWsMixin(models.AbstractModel):
         """
         self.ensure_one()
         rec = self.sudo()
-        return "%s#%s#%s" % (
-            self._ws_channel_prefix(),
-            rec.serial,
-            self._ws_channel_key(),
-        )
+        return self._ws_channel_name(rec.serial, self._ws_channel_key())
+
+    @api.model
+    def _ws_channel_name(self, serial, last):
+        return "%s#%s#%s" % (self._ws_channel_prefix(), serial, last)
+
+    def _ws_is_set_up(self):
+        """Whether the device has what a real-time connection needs."""
+        self.ensure_one()
+        rec = self.sudo()
+        return bool(rec.ws_enabled and rec.key)
 
     def _ws_send(self, mtype, payload):
         """Publish ``mtype``/``payload`` on this device's bus channel.
@@ -302,8 +327,7 @@ class PolimexWsMixin(models.AbstractModel):
         itself never contains the key. No key -> silent no-op.
         """
         self.ensure_one()
-        rec = self.sudo()
-        if not (rec.ws_enabled and rec.key):
+        if not self._ws_is_set_up():
             return False
         # bus.bus._sendone defers the row insert to a precommit callback that
         # always runs sudo().create(); no create right is needed here.
@@ -382,7 +406,7 @@ class PolimexWsMixin(models.AbstractModel):
             # anything else silently.
             if mtype == "hello":
                 device._ws_send(
-                    HELLO_ACK, {"ok": False, "err": "proto", "proto": WS_PROTO_VERSION}
+                    HELLO_ACK, {"ok": False, "err": "proto", "proto": WS_PROTO_4}
                 )
             return
         if mtype == "hello" and not device._ws_check_hello(data):
@@ -394,10 +418,27 @@ class PolimexWsMixin(models.AbstractModel):
         if not key_ok:
             # a tofu/heal hello whose secure identity just held -> stamp presence.
             device._ws_touch()
-        handler = device._ws_handlers().get(mtype)
-        if handler is None:
-            _logger.debug("WS: unknown message type %r from %s", mtype, serial)
+        if not device._ws_run_handler(data):
             return
+        if mtype == "hello" and self._ws_fw_secret():
+            # Re-arm the per-frame validation marker for the SIBLING branch of
+            # a co-installed system: the handler savepoint above just wiped
+            # precommit.data (exit flush runs the queued bus precommit
+            # callback; a rollback runs cr.clear()). Reaching this point means
+            # the hello VALIDATED; gated on the secret so an unverified
+            # no-secret hello never mints a marker (whose short-circuit path
+            # would advance the watermark from an unproven n).
+            device._ws_hello_mark_validated(data)
+
+    def _ws_run_handler(self, data):
+        """Hand an accepted frame to its handler. False when there is none for
+        this type of message."""
+        self.ensure_one()
+        mtype = data.get("t")
+        handler = self._ws_handlers().get(mtype)
+        if handler is None:
+            _logger.debug("WS: unknown message type %r from %s", mtype, self.serial)
+            return False
         # Isolate the transport from malformed device input. A parse error in a
         # handler must NOT escape to the bus frame loop: there it would close the
         # socket with 1011 SERVER_ERROR and log a full traceback, letting a
@@ -424,21 +465,13 @@ class PolimexWsMixin(models.AbstractModel):
             _logger.warning(
                 "WS: handler %r from device %s failed to process",
                 mtype,
-                serial,
+                self.serial,
                 exc_info=True,
             )
             self._ws_report_sys_ev(
-                device, "Real-time message could not be processed", {"t": mtype}
+                self, "Real-time message could not be processed", {"t": mtype}
             )
-        if mtype == "hello" and self._ws_fw_secret():
-            # Re-arm the per-frame validation marker for the SIBLING branch of
-            # a co-installed system: the handler savepoint above just wiped
-            # precommit.data (exit flush runs the queued bus precommit
-            # callback; a rollback runs cr.clear()). Reaching this point means
-            # the hello VALIDATED; gated on the secret so an unverified
-            # no-secret hello never mints a marker (whose short-circuit path
-            # would advance the watermark from an unproven n).
-            device._ws_hello_mark_validated(data)
+        return True
 
     def _ws_fw_secret(self):
         """The build-wide FW_SECRET (canonical param, then legacy fallbacks)."""
@@ -672,9 +705,7 @@ class PolimexWsMixin(models.AbstractModel):
             return
         if device.sudo().ws_auth_fail_count >= WS_AUTH_FAIL_THRESHOLD:
             return
-        self.env["bus.bus"]._sendone(
-            "%s#%s#%s" % (device._ws_channel_prefix(), serial, k), mtype, payload
-        )
+        self.env["bus.bus"]._sendone(device._ws_channel_name(serial, k), mtype, payload)
 
     @api.model
     def _ws_report_sys_ev(self, device, description, post_data):
@@ -686,6 +717,10 @@ class PolimexWsMixin(models.AbstractModel):
             _logger.exception("WS: could not record system note: %s", description)
 
     @api.model
+    def _ws_auth_fail_window_is_open(self):
+        since = fields.Datetime.now() - timedelta(seconds=WS_AUTH_FAIL_WINDOW_S)
+        return bool(self.ws_auth_fail_since and self.ws_auth_fail_since >= since)
+
     def _ws_auth_failed(self, device, mtype):
         """Count invalid-token messages; notify ONCE at the threshold (SPEC §9.2
         anti-flood - never per message)."""
@@ -717,6 +752,26 @@ class PolimexWsMixin(models.AbstractModel):
         then answer hello_ack with the shared settings plus any branch extras."""
         self.ensure_one()
         rec = self.sudo()
+        self._ws_record_hello(data)
+        rec._ws_after_hello()
+        self._ws_send(HELLO_ACK, self._ws_hello_ack(WS_PROTO_VERSION))
+
+    def _ws_hello_ack(self, proto):
+        """The settings a device gets when its hello is accepted."""
+        return {
+            "ok": True,
+            "proto": proto,
+            "srv_ts": fields.Datetime.now().strftime("%Y-%m-%d %H:%M:%S"),
+            "hb_interval": self._ws_hb_interval(),
+            "ack_timeout": WS_ACK_TIMEOUT_S,
+            "rl": dict(WS_RL),
+            "err": None,
+            **self.sudo()._ws_hello_ack_extra(),
+        }
+
+    def _ws_record_hello(self, data):
+        """Keep what the device says about itself."""
+        rec = self.sudo()
         if data.get("fw"):
             rec.version = str(data["fw"])[:6]
         if data.get("hw"):
@@ -724,18 +779,6 @@ class PolimexWsMixin(models.AbstractModel):
         rec.ws_proto = data.get("v") or WS_PROTO_VERSION
         rec._ws_on_hello_extra(data)
         rec.ws_provision_pending = False
-        rec._ws_after_hello()
-        ack = {
-            "ok": True,
-            "proto": WS_PROTO_VERSION,
-            "srv_ts": fields.Datetime.now().strftime("%Y-%m-%d %H:%M:%S"),
-            "hb_interval": self._ws_hb_interval(),
-            "ack_timeout": WS_ACK_TIMEOUT_S,
-            "rl": dict(WS_RL),
-            "err": None,
-        }
-        ack.update(rec._ws_hello_ack_extra())
-        self._ws_send(HELLO_ACK, ack)
 
     def _ws_on_hb(self, data):
         """Heartbeat: presence is already stamped by the dispatcher's

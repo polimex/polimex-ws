@@ -7,7 +7,7 @@ msgstr ""
 "Project-Id-Version: Odoo Server 19.0\n"
 "Report-Msgid-Bugs-To: \n"
 "POT-Creation-Date: 2026-12-14 09:54+0000\n"
-"PO-Revision-Date: 2026-12-14 11:55\n"
+"PO-Revision-Date: 2026-12-22 18:05\n"
 "Last-Translator: \n"
 "Language-Team: \n"
 "Language: bg\n"
@@ -23,25 +23,97 @@ msgid "%(desc)s (%(data)s)"
 msgstr "%(desc)s (%(data)s)"
 
 #. module: polimex_ws
+#. odoo-python
+#: code:addons/polimex_ws/models/ws_proto4.py:0
+msgid ""
+"A device with this serial number calls without the approved key and is not "
+"let in. If the device was reset, replaced or taken back to older firmware, "
+"ask for a new key here. Otherwise something else uses its number."
+msgstr ""
+"Устройство с този сериен номер се свързва без разрешения ключ и не се "
+"допуска. Ако устройството е било нулирано, подменено или върнато към по-стар"
+" фърмуер, поискайте нов ключ оттук. В противен случай нещо друго използва "
+"неговия номер."
+
+#. module: polimex_ws
 #: model:ir.model.constraint,message:polimex_ws.constraint_polimex_ws_endpoint_serial_uniq
 msgid "A websocket endpoint for this serial already exists."
 msgstr "Вече съществува уебсокет крайна точка за този сериен номер."
 
 #. module: polimex_ws
+#: model:ir.model.fields,help:polimex_ws.field_polimex_ws_identity__address
+msgid ""
+"Address the device called from, as Odoo sees it. Behind an office router it "
+"is the address of the office."
+msgstr ""
+"Адресът, от който устройството се е свързало, както го вижда Odoo. Ако то е "
+"зад офис рутер, това е адресът на офиса."
+
+#. module: polimex_ws
+#: model:ir.model.fields.selection,name:polimex_ws.selection__polimex_ws_endpoint__ws_key_state__allowed
+msgid "Approved"
+msgstr "Разрешен"
+
+#. module: polimex_ws
+#: model:ir.model.fields,field_description:polimex_ws.field_polimex_ws_identity__allowed_by_id
+msgid "Approved By"
+msgstr "Разрешен от"
+
+#. module: polimex_ws
+#: model:ir.model.fields,field_description:polimex_ws.field_polimex_ws_identity__allowed_at
+msgid "Approved On"
+msgstr "Разрешен на"
+
+#. module: polimex_ws
+#: model:ir.model.fields,field_description:polimex_ws.field_polimex_ws_identity__channel_key
+msgid "Channel Key"
+msgstr "Ключ на канала"
+
+#. module: polimex_ws
+#: model:ir.model.fields,field_description:polimex_ws.field_polimex_ws_endpoint__ws_check_code
+msgid "Check Code"
+msgstr "Код за сверка"
+
+#. module: polimex_ws
 #: model:ir.model.fields,field_description:polimex_ws.field_polimex_ws_endpoint__create_uid
+#: model:ir.model.fields,field_description:polimex_ws.field_polimex_ws_identity__create_uid
 msgid "Created by"
 msgstr "Създадено от"
 
 #. module: polimex_ws
 #: model:ir.model.fields,field_description:polimex_ws.field_polimex_ws_endpoint__create_date
+#: model:ir.model.fields,field_description:polimex_ws.field_polimex_ws_identity__create_date
 msgid "Created on"
 msgstr "Създадено на"
 
 #. module: polimex_ws
+#: model:ir.model.fields,field_description:polimex_ws.field_polimex_ws_identity__endpoint_id
+msgid "Device Connection"
+msgstr "Връзка с устройството"
+
+#. module: polimex_ws
+#: model:ir.model.fields,field_description:polimex_ws.field_polimex_ws_identity__device_secret
+msgid "Device Secret"
+msgstr "Секрет на устройството"
+
+#. module: polimex_ws
+#: model:ir.model.fields,field_description:polimex_ws.field_polimex_ws_endpoint__ws_key_conflict
+#: model:ir.model.fields,field_description:polimex_ws.field_polimex_ws_identity__pending_conflict
+msgid "Different Keys Received"
+msgstr "Получени са различни ключове"
+
+#. module: polimex_ws
+#: model:ir.model.fields,field_description:polimex_ws.field_ir_websocket__display_name
 #: model:ir.model.fields,field_description:polimex_ws.field_polimex_ws_endpoint__display_name
+#: model:ir.model.fields,field_description:polimex_ws.field_polimex_ws_identity__display_name
 #: model:ir.model.fields,field_description:polimex_ws.field_polimex_ws_mixin__display_name
 msgid "Display Name"
 msgstr "Име за показване"
+
+#. module: polimex_ws
+#: model:ir.model.fields,help:polimex_ws.field_polimex_ws_identity__hw_version
+msgid "Hardware model the device gave, e.g. 100.1."
+msgstr "Хардуерният модел, подаден от устройството, напр. 100.1."
 
 #. module: polimex_ws
 #: model:ir.model.fields,help:polimex_ws.field_polimex_ws_endpoint__ws_auth_fail_count
@@ -55,15 +127,32 @@ msgstr ""
 "отначало. Администраторите се уведомяват веднъж, когато те са твърде много."
 
 #. module: polimex_ws
+#: model:ir.model.fields,field_description:polimex_ws.field_ir_websocket__id
 #: model:ir.model.fields,field_description:polimex_ws.field_polimex_ws_endpoint__id
+#: model:ir.model.fields,field_description:polimex_ws.field_polimex_ws_identity__id
 #: model:ir.model.fields,field_description:polimex_ws.field_polimex_ws_mixin__id
 msgid "ID"
 msgstr "ID"
 
 #. module: polimex_ws
+#: model:ir.model.fields,field_description:polimex_ws.field_polimex_ws_identity__address
+msgid "Internet Address"
+msgstr "Интернет адрес"
+
+#. module: polimex_ws
 #: model:ir.model.fields,field_description:polimex_ws.field_polimex_ws_endpoint__key
 msgid "Key"
 msgstr "Ключ"
+
+#. module: polimex_ws
+#: model:ir.model.fields,field_description:polimex_ws.field_polimex_ws_identity__last_counter
+msgid "Last Counter"
+msgstr "Последен брояч"
+
+#. module: polimex_ws
+#: model:ir.model.fields,field_description:polimex_ws.field_polimex_ws_identity__last_heard
+msgid "Last Heard"
+msgstr "Последно обаждане"
 
 #. module: polimex_ws
 #: model:ir.model.fields,field_description:polimex_ws.field_polimex_ws_endpoint__ws_last_n
@@ -77,13 +166,24 @@ msgstr "Последна активност в реално време"
 
 #. module: polimex_ws
 #: model:ir.model.fields,field_description:polimex_ws.field_polimex_ws_endpoint__write_uid
+#: model:ir.model.fields,field_description:polimex_ws.field_polimex_ws_identity__write_uid
 msgid "Last Updated by"
 msgstr "Последно актуализирано от"
 
 #. module: polimex_ws
 #: model:ir.model.fields,field_description:polimex_ws.field_polimex_ws_endpoint__write_date
+#: model:ir.model.fields,field_description:polimex_ws.field_polimex_ws_identity__write_date
 msgid "Last Updated on"
 msgstr "Последно актуализирано на"
+
+#. module: polimex_ws
+#: model:ir.model.fields,help:polimex_ws.field_polimex_ws_identity__channel_key
+msgid ""
+"Last part of the name of the device's own message channel. New for every "
+"connection; closed to everyone."
+msgstr ""
+"Последната част от името на собствения канал за съобщения на устройството. "
+"Нова за всяка връзка; затворена за всички."
 
 #. module: polimex_ws
 #: model:ir.model.fields,help:polimex_ws.field_polimex_ws_endpoint__ws_last_seen
@@ -93,9 +193,55 @@ msgstr ""
 "време."
 
 #. module: polimex_ws
+#: model:ir.model.fields,field_description:polimex_ws.field_polimex_ws_identity__hw_version
+msgid "Model"
+msgstr "Модел"
+
+#. module: polimex_ws
+#: model:ir.model.fields,help:polimex_ws.field_polimex_ws_endpoint__ws_key_conflict
+msgid ""
+"More than one key came for this serial number while the first was waiting "
+"for approval. Check the device before you approve it. Computed from the key "
+"record of the device, not stored."
+msgstr ""
+"За този сериен номер е получен повече от един ключ, докато първият чака "
+"разрешение. Проверете устройството, преди да го разрешите. Изчислява се от "
+"записа за ключа на устройството и не се съхранява."
+
+#. module: polimex_ws
+#: model:ir.model.fields,help:polimex_ws.field_polimex_ws_identity__pending_conflict
+msgid ""
+"More than one key came for this serial number while the first was waiting "
+"for approval. Either the device was reset, or something else uses its serial"
+" number."
+msgstr ""
+"За този сериен номер е получен повече от един ключ, докато първият чака "
+"разрешение. Или устройството е било нулирано, или нещо друго използва "
+"неговия сериен номер."
+
+#. module: polimex_ws
 #: model:ir.model.fields,field_description:polimex_ws.field_polimex_ws_endpoint__ws_needs_provisioning
 msgid "Needs provisioning"
 msgstr "Нуждае се от инициализиране"
+
+#. module: polimex_ws
+#: model:ir.model.fields.selection,name:polimex_ws.selection__polimex_ws_endpoint__ws_key_state__none
+msgid "No Secure Key"
+msgstr "Без защитен ключ"
+
+#. module: polimex_ws
+#: model:ir.model.fields,help:polimex_ws.field_polimex_ws_identity__unclaimed
+msgid ""
+"Nobody has added a device with this serial number to Odoo. Computed from the"
+" devices of every installed app, not stored."
+msgstr ""
+"Никой не е добавил в Odoo устройство с този сериен номер. Изчислява се от "
+"устройствата на всички инсталирани приложения и не се съхранява."
+
+#. module: polimex_ws
+#: model:ir.model.fields,field_description:polimex_ws.field_polimex_ws_identity__unclaimed
+msgid "Not Added Yet"
+msgstr "Все още недобавено"
 
 #. module: polimex_ws
 #: model:ir.model.fields,help:polimex_ws.field_polimex_ws_endpoint__ws_last_n
@@ -106,6 +252,20 @@ msgstr ""
 "Номер на последната връзка, потвърдена от устройството с неговия фърмуер. "
 "Връзка с този или с по-нисък номер е повторно изпращане (replay) и се "
 "отхвърля."
+
+#. module: polimex_ws
+#: model:ir.model.fields,help:polimex_ws.field_polimex_ws_identity__last_counter
+msgid ""
+"Number of the last message accepted on the current connection; one with this"
+" number or a lower one is refused."
+msgstr ""
+"Номерът на последното съобщение, прието по текущата връзка; съобщение с този"
+" или по-малък номер се отхвърля."
+
+#. module: polimex_ws
+#: model:ir.model.fields,field_description:polimex_ws.field_polimex_ws_identity__pending_secret
+msgid "Pending Secret"
+msgstr "Чакащ секрет"
 
 #. module: polimex_ws
 #: model:ir.model,name:polimex_ws.model_polimex_ws_mixin
@@ -123,6 +283,20 @@ msgstr ""
 #: model:ir.model.fields,field_description:polimex_ws.field_polimex_ws_endpoint__ws_proto
 msgid "Protocol Version"
 msgstr "Версия на протокола"
+
+#. module: polimex_ws
+#: model:ir.model.fields,help:polimex_ws.field_polimex_ws_identity__server_nonce
+msgid "Random number Odoo gave the device for the current connection."
+msgstr "Случайно число, което Odoo е дал на устройството за текущата връзка."
+
+#. module: polimex_ws
+#: model:ir.model.fields,help:polimex_ws.field_polimex_ws_identity__used_nonces
+msgid ""
+"Random numbers of the last connections, so that a recorded one is not "
+"accepted again."
+msgstr ""
+"Случайните числа от последните връзки, за да не бъде прието отново записано "
+"такова."
 
 #. module: polimex_ws
 #: model:ir.model.fields,field_description:polimex_ws.field_polimex_ws_endpoint__ws_enabled
@@ -180,6 +354,16 @@ msgid "Refused Since"
 msgstr "Отхвърляни от"
 
 #. module: polimex_ws
+#: model:ir.model.fields,field_description:polimex_ws.field_polimex_ws_endpoint__ws_key_state
+msgid "Secure Key"
+msgstr "Защитен ключ"
+
+#. module: polimex_ws
+#: model:ir.model,name:polimex_ws.model_polimex_ws_identity
+msgid "Secure Key of a Real-time Device"
+msgstr "Защитен ключ на устройство в реално време"
+
+#. module: polimex_ws
 #: model:ir.model.fields,help:polimex_ws.field_polimex_ws_endpoint__key
 msgid ""
 "Security key for device authentication - the channel credential the device "
@@ -192,13 +376,77 @@ msgstr ""
 
 #. module: polimex_ws
 #: model:ir.model.fields,field_description:polimex_ws.field_polimex_ws_endpoint__serial
+#: model:ir.model.fields,field_description:polimex_ws.field_polimex_ws_identity__serial
 msgid "Serial number"
 msgstr "Сериен номер"
+
+#. module: polimex_ws
+#: model:ir.model.fields,help:polimex_ws.field_polimex_ws_identity__serial
+msgid "Serial number the device gave. It is printed on the device."
+msgstr ""
+"Серийният номер, подаден от устройството. Отпечатан е върху самото "
+"устройство."
+
+#. module: polimex_ws
+#: model:ir.model.fields,field_description:polimex_ws.field_polimex_ws_identity__server_nonce
+msgid "Server Nonce"
+msgstr "Nonce на сървъра"
+
+#. module: polimex_ws
+#: model:ir.model.fields,field_description:polimex_ws.field_polimex_ws_identity__session_key
+msgid "Session Key"
+msgstr "Сесиен ключ"
 
 #. module: polimex_ws
 #: model:ir.model.fields,field_description:polimex_ws.field_polimex_ws_endpoint__ws_provision_pending
 msgid "Settings Pending Delivery"
 msgstr "Настройки, чакащи доставка"
+
+#. module: polimex_ws
+#: model:ir.model.fields,help:polimex_ws.field_polimex_ws_endpoint__ws_check_code
+msgid ""
+"Short code of the key that waits for approval. A device that shows a check "
+"code on its own page must show this one. Computed from the waiting key, not "
+"stored."
+msgstr ""
+"Кратък код на ключа, който чака разрешение. Устройство, което показва код за"
+" сверка на собствената си страница, трябва да показва този код. Изчислява се"
+" от чакащия ключ и не се съхранява."
+
+#. module: polimex_ws
+#: model:ir.model.fields,help:polimex_ws.field_polimex_ws_identity__session_key
+msgid ""
+"Signs the messages of the current connection. New for every connection; "
+"closed to everyone."
+msgstr ""
+"Подписва съобщенията по текущата връзка. Нов за всяка връзка; затворен за "
+"всички."
+
+#. module: polimex_ws
+#: model:ir.model.fields,help:polimex_ws.field_polimex_ws_identity__wrong_key_since
+msgid ""
+"Since when something calls with this serial number but without the approved "
+"key: the device was reset or replaced, or something else uses its number. "
+"Empty again once the device connects."
+msgstr ""
+"От кога нещо се свързва с този сериен номер, но без разрешения ключ: "
+"устройството е било нулирано или подменено, или нещо друго използва неговия "
+"номер. Отново се изпразва, когато устройството се свърже."
+
+#. module: polimex_ws
+#: model:ir.model.fields,help:polimex_ws.field_polimex_ws_identity__device_secret
+msgid ""
+"The approved key of the device. Closed to everyone; only the real-time "
+"connection reads it."
+msgstr ""
+"Разрешеният ключ на устройството. Затворен за всички; чете го само връзката "
+"в реално време."
+
+#. module: polimex_ws
+#. odoo-python
+#: code:addons/polimex_ws/models/ws_mixin.py:0
+msgid "The connection of a device follows its serial number."
+msgstr "Връзката на дадено устройство се определя от неговия сериен номер."
 
 #. module: polimex_ws
 #: model:ir.model.fields,help:polimex_ws.field_polimex_ws_endpoint__ws_needs_provisioning
@@ -211,6 +459,13 @@ msgstr ""
 "удостоверяване."
 
 #. module: polimex_ws
+#. odoo-python
+#: code:addons/polimex_ws/models/ws_identity.py:0
+#: code:addons/polimex_ws/models/ws_proto4.py:0
+msgid "The device has not sent a key yet."
+msgstr "Устройството все още не е изпратило ключ."
+
+#. module: polimex_ws
 #: model:ir.model.fields,help:polimex_ws.field_polimex_ws_endpoint__ws_online
 msgid ""
 "The device is currently connected in real time (activity within the last two"
@@ -218,6 +473,49 @@ msgid ""
 msgstr ""
 "Устройството е свързано в реално време в момента (активност през последните "
 "два интервала на сигнала за живот)."
+
+#. module: polimex_ws
+#. odoo-python
+#: code:addons/polimex_ws/models/ws_identity.py:0
+msgid ""
+"The device sent a different key after you opened this page. Reload the page "
+"and compare the code again."
+msgstr ""
+"Устройството е изпратило различен ключ, след като сте отворили тази "
+"страница. Презаредете страницата и сравнете кода отново."
+
+#. module: polimex_ws
+#. odoo-python
+#: code:addons/polimex_ws/models/ws_proto4.py:0
+msgid ""
+"The device sent its secure key. It works after a person approves it here."
+msgstr ""
+"Устройството изпрати своя защитен ключ. Започва да работи, след като човек "
+"го разреши тук."
+
+#. module: polimex_ws
+#: model:ir.model.fields,help:polimex_ws.field_polimex_ws_identity__endpoint_id
+msgid "The device this key belongs to, by its serial number."
+msgstr "Устройството, на което принадлежи този ключ, по неговия сериен номер."
+
+#. module: polimex_ws
+#. odoo-python
+#: code:addons/polimex_ws/models/ws_endpoint.py:0
+msgid "The device with this serial number belongs to another company."
+msgstr "Устройството с този сериен номер принадлежи на друга фирма."
+
+#. module: polimex_ws
+#: model:ir.model.fields,help:polimex_ws.field_polimex_ws_identity__pending_secret
+msgid ""
+"The key the device sent, until a person approves it. Closed to everyone."
+msgstr ""
+"Ключът, изпратен от устройството, докато човек не го разреши. Затворен за "
+"всички."
+
+#. module: polimex_ws
+#: model:ir.model.fields,help:polimex_ws.field_polimex_ws_identity__allowed_by_id
+msgid "The person who approved the key this device connects with."
+msgstr "Лицето, разрешило ключа, с който това устройство се свързва."
 
 #. module: polimex_ws
 #: model:ir.model.fields,help:polimex_ws.field_polimex_ws_endpoint__serial
@@ -235,10 +533,72 @@ msgstr ""
 "обаждане на устройството."
 
 #. module: polimex_ws
+#. odoo-python
+#: code:addons/polimex_ws/models/ws_proto4.py:0
+msgid "The secure key of the device was approved."
+msgstr "Защитеният ключ на устройството беше разрешен."
+
+#. module: polimex_ws
+#. odoo-python
+#: code:addons/polimex_ws/models/ws_endpoint.py:0
+msgid "The serial number is set on the record of the device."
+msgstr "Серийният номер се задава в записа на устройството."
+
+#. module: polimex_ws
+#: model:ir.model.constraint,message:polimex_ws.constraint_polimex_ws_identity_endpoint_uniq
+msgid "This device already has a secure key record."
+msgstr "Това устройство вече има запис за защитен ключ."
+
+#. module: polimex_ws
+#: model:ir.model.fields,field_description:polimex_ws.field_polimex_ws_identity__used_nonces
+msgid "Used Nonces"
+msgstr "Използвани nonce стойности"
+
+#. module: polimex_ws
+#: model:ir.model.fields,field_description:polimex_ws.field_polimex_ws_identity__pending_since
+msgid "Waiting Since"
+msgstr "Чака от"
+
+#. module: polimex_ws
+#: model:ir.model.fields.selection,name:polimex_ws.selection__polimex_ws_endpoint__ws_key_state__waiting
+msgid "Waiting for Approval"
+msgstr "Чака разрешение"
+
+#. module: polimex_ws
+#: model:ir.model.fields,help:polimex_ws.field_polimex_ws_identity__last_heard
+msgid ""
+"When a device that is not added yet last called Odoo. One that stays silent "
+"for a week leaves the list."
+msgstr ""
+"Кога устройство, което все още не е добавено, за последно се е свързало с "
+"Odoo. Ако мълчи една седмица, то отпада от списъка."
+
+#. module: polimex_ws
+#: model:ir.model.fields,help:polimex_ws.field_polimex_ws_identity__allowed_at
+msgid "When a person approved the key this device connects with."
+msgstr "Кога човек е разрешил ключа, с който това устройство се свързва."
+
+#. module: polimex_ws
+#: model:ir.model.fields,help:polimex_ws.field_polimex_ws_identity__pending_since
+msgid "When the device sent the key that waits for approval."
+msgstr "Кога устройството е изпратило ключа, който чака разрешение."
+
+#. module: polimex_ws
 #: model:ir.model.fields,help:polimex_ws.field_polimex_ws_endpoint__ws_auth_fail_since
 msgid "When the first message with a wrong key of the current count came."
 msgstr ""
 "Кога е пристигнало първото съобщение с грешен ключ от текущото броене."
+
+#. module: polimex_ws
+#: model:ir.model.fields,help:polimex_ws.field_polimex_ws_endpoint__ws_key_state
+msgid ""
+"Whether a person approved the device's own key. A device with newer firmware"
+" works only after that; one with older firmware has no key of its own. "
+"Computed from the key record of the device, not stored."
+msgstr ""
+"Дали човек е разрешил собствения ключ на устройството. Устройство с по-нов "
+"фърмуер работи едва след това; устройство с по-стар фърмуер няма собствен "
+"ключ. Изчислява се от записа за ключа на устройството и не се съхранява."
 
 #. module: polimex_ws
 #: model:ir.model.fields,help:polimex_ws.field_polimex_ws_endpoint__ws_enabled
@@ -261,3 +621,13 @@ msgstr ""
 "удостоверяване на устройството, защита от повторно изпращане (replay), TOFU "
 "смяна на ключа, публикуване в шината и входящ трафик на тунела), използвана "
 "от hr_rfid Контрол на достъпа и Polimex IoT."
+
+#. module: polimex_ws
+#: model:ir.model.fields,field_description:polimex_ws.field_polimex_ws_identity__wrong_key_since
+msgid "Wrong Key Since"
+msgstr "Грешен ключ от"
+
+#. module: polimex_ws
+#: model:ir.model,name:polimex_ws.model_ir_websocket
+msgid "websocket message handling"
+msgstr "обработка на съобщения през websocket"

@@ -31,15 +31,19 @@ Architecture
 * ``polimex.ws.endpoint`` - the one credential/presence row per physical serial;
   both host models delegate to it via ``_inherits`` so a serial maps to exactly
   one key.
-* ``polimex.ws.session.mixin`` - tunnel-session lifecycle (only the IoT session
-  inherits it).
-* One ``ir.websocket`` ingress with a per-app branch registry.
+* ``polimex.ws.identity`` - the device's own approved key and the keys of its
+  current connection (protocol version 4). The keys are closed to every user, and
+  nothing on the records people edit leads to them.
+* ``lib/proto4.py`` - how version 4 signs a message; pure functions, checked
+  against ``tests/proto4_vectors.json``, which the firmware tests read too.
+* ``ir.websocket`` - each app takes its own messages from the connection; this
+  module makes sure that every message is judged anew, and only once.
 
 Configuration
 =============
 
 The module has no screen of its own. It is installed with the Access Control
-or the IoT app, which need it. Two system parameters (Settings > Technical >
+or the IoT app, which need it. Three system parameters (Settings > Technical >
 System Parameters, developer mode) set it up for the whole database:
 
 #. ``polimex_ws.ws_fw_secret`` - the firmware secret of the Polimex build. While
@@ -49,8 +53,15 @@ System Parameters, developer mode) set it up for the whole database:
 #. ``polimex_ws.ws_hb_interval`` - how often, in seconds, a device reports that it
    is alive over the real-time connection (60 when not set).
 
-The older names ``hr_rfid.*`` and ``polimex_iot.*`` of the same parameters are
-still read, so a database set up before this module keeps working.
+#. ``polimex_ws.trusted_lan`` - set it to ``True`` only when the devices reach
+   Odoo without https inside a closed network. Otherwise a device's key that
+   comes over an unprotected connection is not taken.
+
+Behind a proxy Odoo sees that a connection is https only with ``proxy_mode``
+switched on in its configuration file.
+
+The older names ``hr_rfid.*`` and ``polimex_iot.*`` of the first two parameters
+are still read, so a database set up before this module keeps working.
 
 Usage
 =====
@@ -68,6 +79,20 @@ key yet while the device may still be connected. Odoo then asks the device to
 introduce itself again; the device proves itself with its firmware secret, its
 key is taken over and it is back online within seconds, without anyone
 restarting it.
+
+Devices with newer firmware (protocol version 4) have a key of their own. A
+person approves it once, on the device's record; until then the device is
+refused and tries again every few minutes. From then on it works only with that
+key: neither another device with the same serial number nor the same device
+taken back to older firmware is let in, until a person asks for a new key. A
+device with newer firmware then waits for approval again; one with older firmware
+connects as before.
+
+One device has one key for the whole database. When it has records in more than
+one company, only a person who works in all of them may approve or change the key.
+
+A device nobody has added yet waits to be added for a week after its last call.
+At most 200 such devices are kept, 20 from one internet address.
 
 Independence
 ============

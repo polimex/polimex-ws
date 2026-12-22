@@ -15,7 +15,16 @@ presence compute/search + the config-parameter helpers - the transport dispatch
 methods on the mixin are never called on an endpoint (they run on the hosts).
 """
 
-from odoo import api, fields, models
+from psycopg2.errors import UniqueViolation
+
+from odoo import SUPERUSER_ID, api, fields, models
+from odoo.exceptions import AccessError, ConcurrencyError
+from odoo.fields import Domain
+
+
+def is_person(user):
+    """An employee, not the system or a device that calls."""
+    return bool(user) and user.id != SUPERUSER_ID and user.sudo()._is_internal()
 
 
 class PolimexWsEndpoint(models.Model):
@@ -65,6 +74,124 @@ class PolimexWsEndpoint(models.Model):
         help="The device has no secure key yet (blank or the insecure 0000 "
         "placeholder). Re-key it so it presents a real generated credential.",
     )
+
+    # The keys themselves are in polimex.ws.identity. There is no field here
+    # that leads to them: the hosts take over every field of this model, and a
+    # value given while adding a gateway is written here with elevated rights.
+    ws_key_state = fields.Selection(
+        [
+            ("none", "No Secure Key"),
+            ("waiting", "Waiting for Approval"),
+            ("allowed", "Approved"),
+        ],
+        string="Secure Key",
+        compute="_compute_ws_key_state",
+        search="_search_ws_key_state",
+        compute_sudo=True,
+        help="Whether a person approved the device's own key. A device with newer "
+        "firmware works only after that; one with older firmware has no key of "
+        "its own. Computed from the key record of the device, not stored.",
+    )
+    ws_check_code = fields.Char(
+        string="Check Code",
+        compute="_compute_ws_key_state",
+        compute_sudo=True,
+        help="Short code of the key that waits for approval. A device "
+        "that shows a check code on its own page must show this one. Computed from the waiting key, not stored.",
+    )
+    ws_key_conflict = fields.Boolean(
+        string="Different Keys Received",
+        compute="_compute_ws_key_state",
+        compute_sudo=True,
+        help="More than one key came for this serial number while the first was "
+        "waiting for approval. Check the device before you approve it. "
+        "Computed from the key record of the device, not stored.",
+    )
+
+    @api.depends("serial")
+    def _compute_ws_key_state(self):
+        identities = self.env["polimex.ws.identity"]._by_endpoint(self)
+        for rec in self:
+            identity = identities[rec.id]
+            waiting = bool(identity.pending_secret and not identity.device_secret)
+            if identity.device_secret:
+                rec.ws_key_state = "allowed"
+            else:
+                rec.ws_key_state = "waiting" if waiting else "none"
+            rec.ws_check_code = identity._check_code() if waiting else False
+            rec.ws_key_conflict = waiting and identity.pending_conflict
+
+    def _search_ws_key_state(self, operator, value):
+        if operator != "in":
+            return NotImplemented
+        Identity = self.env["polimex.ws.identity"].sudo()
+        allowed = Domain("device_secret", "!=", False)
+        waiting = ~allowed & Domain("pending_secret", "!=", False)
+        found = Domain.FALSE
+        for state, domain in (("allowed", allowed), ("waiting", waiting)):
+            if state in value:
+                found |= Domain("id", "in", Identity.search(domain).endpoint_id.ids)
+        if "none" in value:
+            keyed = Identity.search(allowed | waiting).endpoint_id
+            found |= Domain("id", "not in", keyed.ids)
+        return found
+
+    @api.model
+    def _ws_host_models(self):
+        """The installed models whose records are devices with a connection
+        here. Core keeps their names (``_inherits_children``)."""
+        for name in self.env.registry[self._name]._inherits_children:
+            yield self.env[name].sudo().with_context(active_test=False)
+
+    def _ws_hosts(self):
+        """The device records behind these connections, one set per app."""
+        for hosts in self._ws_host_models():
+            yield hosts.search([("endpoint_id", "in", self.ids)])
+
+    def _ws_check_companies(self):
+        """One device has one key and one connection for the whole database. A
+        person may take part in it only when every record of the device is in
+        their companies. Asked about the person also when the code works with
+        elevated rights for them. A record the system wrote down by itself and
+        nobody has switched on yet belongs to no company's people."""
+        if not is_person(self.env.user):
+            return
+        companies = self.env["res.company"].sudo()
+        for hosts in self._ws_hosts():
+            if "company_id" in hosts._fields:
+                taken = hosts.filtered(lambda h: h.active or is_person(h.create_uid))
+                companies |= taken.company_id
+        if companies - self.env.user.sudo().company_ids:
+            raise AccessError(
+                self.env._(
+                    "The device with this serial number belongs to another company."
+                )
+            )
+
+    def _ws_refuse_chosen_serial(self, vals_list):
+        """The serial number says whose device this is. It comes from the
+        device record; changed here it would cut one device off and free its
+        number for another record."""
+        if not self.env.su and any(vals.get("serial") for vals in vals_list):
+            raise AccessError(
+                self.env._("The serial number is set on the record of the device.")
+            )
+
+    @api.model_create_multi
+    def create(self, vals_list):
+        self._ws_refuse_chosen_serial(vals_list)
+        return super().create(vals_list)
+
+    def write(self, vals):
+        if "serial" in vals:
+            self._ws_refuse_chosen_serial([{"serial": True}])
+        return super().write(vals)
+
+    def unlink(self):
+        self.env["polimex.ws.identity"].sudo().search(
+            [("endpoint_id", "in", self.ids)]
+        ).unlink()
+        return super().unlink()
 
     @api.depends("key")
     def _compute_ws_needs_provisioning(self):
@@ -148,5 +275,9 @@ class PolimexWsEndpoint(models.Model):
         try:
             with self.env.cr.savepoint():
                 return self.sudo().create({"serial": serial})
-        except Exception:  # UNIQUE(serial) race - a concurrent create won
-            return self.sudo().search([("serial", "=", serial)], limit=1)
+        except UniqueViolation as exc:  # a concurrent create won
+            endpoint = self.sudo().search([("serial", "=", serial)], limit=1)
+            if not endpoint:
+                # Not visible in this transaction; Odoo runs it again.
+                raise ConcurrencyError("the device was just written down") from exc
+            return endpoint

@@ -1,0 +1,10 @@
+{
+  "Waiting for Approval": "Чака разрешение",
+  "Approved": "Разрешен",
+  "Check Code": "Код за сверка",
+  "Secure Key": "Защитен ключ",
+  "No Secure Key": "Без защитен ключ",
+  "gateway": "шлюз",
+ "It works after a person approves it here.": "Започва да работи, след като човек го разреши тук.",
+  "The secure key of the device was approved.": "Защитеният ключ на устройството беше разрешен."
+}
