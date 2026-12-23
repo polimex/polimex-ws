@@ -712,15 +712,18 @@ class PolimexWsMixin(models.AbstractModel):
         """Record a diagnostic through the branch's sink - never raises into the
         caller: the websocket paths stay isolated even from a logging failure."""
         try:
-            device._ws_sys_ev_record(description, post_data)
+            with self.env.cr.savepoint():
+                device._ws_sys_ev_record(description, post_data)
+        except (*PG_CONCURRENCY_EXCEPTIONS_TO_RETRY, ConcurrencyError):
+            raise
         except Exception:
             _logger.exception("WS: could not record system note: %s", description)
 
-    @api.model
     def _ws_auth_fail_window_is_open(self):
         since = fields.Datetime.now() - timedelta(seconds=WS_AUTH_FAIL_WINDOW_S)
         return bool(self.ws_auth_fail_since and self.ws_auth_fail_since >= since)
 
+    @api.model
     def _ws_auth_failed(self, device, mtype):
         """Count invalid-token messages; notify ONCE at the threshold (SPEC §9.2
         anti-flood - never per message)."""

@@ -173,13 +173,17 @@ class PolimexWsMixin(models.AbstractModel):
     def _ws_dispatch(self, data):
         if not isinstance(data, dict):
             return None
+        if "\x00" in str(data.get("s")):
+            # PostgreSQL cannot even look for it.
+            _logger.debug("WS: a serial number with a zero character")
+            return None
         if is_proto4(data):
             return self._ws_dispatch_proto4(data)
         device = self._ws_find_device(data.get("s"))
         if device and device._ws_identity().device_secret:
             # Said once per connection, not on every heartbeat.
             if data.get("t") == "hello" and data.get("k"):
-                _logger.warning(
+                device._ws_warn_refused(
                     "WS: %s has an approved secure key but speaks the old protocol "
                     "(version %r) - refused. If its firmware was taken back to an "
                     "older one on purpose, ask for a new key on its record.",
@@ -187,6 +191,7 @@ class PolimexWsMixin(models.AbstractModel):
                     data.get("v"),
                 )
                 device._ws_note_wrong_key()
+                self._ws_auth_failed(device, data["t"])
                 self._ws_nack_hello(data["s"], data["k"], device)
             return None
         return super()._ws_dispatch(data)
@@ -229,6 +234,10 @@ class PolimexWsMixin(models.AbstractModel):
                 # wrong there, the device has its answer and can work.
                 device._ws_accept_hello()
             device._ws_run_handler(data)
+            # A handler that fails is rolled back, and the rollback empties the
+            # cursor's cache: without its verdict the other branch would check
+            # the frame again and take it for a repeated one.
+            device._ws_keep_verdict(data, None)
         elif mtype == "hello":
             self._ws_refuse_hello(data, refusal)
         elif refusal is REFUSED_AUTH and device._ws_may_ask_for_hello():
@@ -268,6 +277,7 @@ class PolimexWsMixin(models.AbstractModel):
     def _ws_write_down_unknown(self, data):
         serial = data["s"]
         if not _SERIAL_RE.fullmatch(serial):
+            _logger.info("WS: hello from %.20r, not a serial number of ours", serial)
             return None
         Endpoint = self.env["polimex.ws.endpoint"].sudo()
         Identity = self.env["polimex.ws.identity"].sudo()
@@ -299,7 +309,7 @@ class PolimexWsMixin(models.AbstractModel):
             {
                 "last_heard": fields.Datetime.now(),
                 "address": address,
-                "hw_version": str(data.get("hw") or "")[:6],
+                "hw_version": str(data.get("hw") or "").replace("\x00", "")[:6],
             }
         )
         return WAITS_FOR_PERSON
@@ -327,8 +337,11 @@ class PolimexWsMixin(models.AbstractModel):
         refusal = check(data)
         if refusal is REFUSED_AUTH:
             self._ws_auth_failed(self, data["t"])
-        self.env.cr.cache[WS_VERDICT_KEY] = (data, endpoint_id, refusal)
+        self._ws_keep_verdict(data, refusal)
         return refusal
+
+    def _ws_keep_verdict(self, data, refusal):
+        self.env.cr.cache[WS_VERDICT_KEY] = (data, self._ws_endpoint().id, refusal)
 
     def _ws_check_frame(self, data):
         identity = self._ws_identity()
@@ -337,18 +350,22 @@ class PolimexWsMixin(models.AbstractModel):
         fault = identity._take_frame(data) if identity else "it has no key"
         if not fault:
             return None
-        # Anybody can send a bad frame: said once in each window of the count
-        # of bad messages, which this one is about to open.
-        if not self.sudo()._ws_auth_fail_window_is_open():
-            _logger.warning(
-                "WS: %r of %s refused - %s", data["t"], self.sudo().serial, fault
-            )
+        self._ws_warn_refused(
+            "WS: %r of %s refused - %s", data["t"], self.sudo().serial, fault
+        )
         return REFUSED_AUTH
+
+    def _ws_warn_refused(self, text, *args):
+        """Anybody can send a bad message: one warning in each window of the count
+        of bad messages, which this one is about to open. The others in it are
+        logged below a warning, so that a refusal is never silent."""
+        again = self.sudo()._ws_auth_fail_window_is_open()
+        _logger.log(logging.INFO if again else logging.WARNING, text, *args)
 
     def _ws_check_hello_proto4(self, data):
         nonce, serial = data.get("nonce"), self.sudo().serial
         if not proto4.valid_nonce(nonce):
-            _logger.warning("WS: hello of %s refused - no valid nonce", serial)
+            self._ws_warn_refused("WS: hello of %s refused - no valid nonce", serial)
             return REFUSED_AUTH
         if not any(True in hosts.mapped("active") for hosts in self._ws_hosts()):
             _logger.info("WS: hello of %s refused - its record is archived", serial)
@@ -359,7 +376,7 @@ class PolimexWsMixin(models.AbstractModel):
         if not proto4.check_hello_auth(
             identity.device_secret, serial, nonce, data.get("auth")
         ):
-            _logger.warning(
+            self._ws_warn_refused(
                 "WS: hello of %s refused - it does not hold the approved key. The "
                 "device was reset to factory settings, or something else uses its "
                 "serial number. For a reset device ask for a new key on its record.",
@@ -368,9 +385,12 @@ class PolimexWsMixin(models.AbstractModel):
             self._ws_note_wrong_key()
             return REFUSED_AUTH
         if not self.sudo().ws_enabled:
+            _logger.info("WS: hello of %s refused - its channel is off", serial)
             return SWITCHED_OFF
         if not identity._start_session(nonce):
-            _logger.warning("WS: hello of %s refused - it was sent before", serial)
+            self._ws_warn_refused(
+                "WS: hello of %s refused - it was sent before", serial
+            )
             return REFUSED_AUTH
         return None
 
@@ -381,6 +401,7 @@ class PolimexWsMixin(models.AbstractModel):
         """Tell the people once, until the device connects again: it calls
         every few minutes, and only they can help it."""
         identity = self._ws_identity()
+        identity._note_refused()
         if identity.wrong_key_since:
             return
         identity.wrong_key_since = fields.Datetime.now()
@@ -393,13 +414,35 @@ class PolimexWsMixin(models.AbstractModel):
             )
         )
 
+    def _ws_note_open_connection(self):
+        """Tell the people once that the device cannot give its key: only they
+        can change the address it calls."""
+        identity = self._ws_identity() or self._ws_new_identity(self._ws_endpoint())
+        identity._note_refused()
+        if identity.open_connection_since:
+            return
+        identity.open_connection_since = fields.Datetime.now()
+        _logger.warning(
+            "WS: %s calls over an unprotected connection. If its address starts "
+            "with https, Odoo is behind a proxy and needs proxy_mode.",
+            self.sudo().serial,
+        )
+        self._ws_tell_people(
+            lambda env: env._(
+                "The device calls over an unprotected connection, so its secure key "
+                "was not taken. Set an address that starts with https in the device. "
+                "If it already does, the administrator of the server has to turn on "
+                "the proxy mode of Odoo."
+            )
+        )
+
     @api.model
     def _ws_offered_key(self, data):
         """``(key, None)`` for a key the device offers over a connection nobody
         can read, otherwise ``(None, refusal)``. The connection comes first: a
         device must not be asked to send its key in the open."""
         if not self._ws_connection_is_private():
-            _logger.warning(
+            _logger.info(
                 "WS: %s was not asked for its key - it calls over an unprotected "
                 "connection. Connect it over https; if it is, Odoo is behind a "
                 "proxy and needs proxy_mode. For a closed network set %s.",
@@ -428,6 +471,10 @@ class PolimexWsMixin(models.AbstractModel):
         """A device without an approved key: keep the one it sends for a person
         to approve. No key is ever accepted without one."""
         secret, refusal = self._ws_offered_key(data)
+        if refusal is NOT_PRIVATE:
+            self._ws_note_open_connection()
+            return refusal
+        self._ws_identity().open_connection_since = False
         if refusal:
             return refusal
         identity = self._ws_identity() or self._ws_new_identity(self._ws_endpoint())

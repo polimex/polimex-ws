@@ -108,7 +108,23 @@ class PolimexWsEndpoint(models.Model):
         "Computed from the key record of the device, not stored.",
     )
 
-    @api.depends("serial")
+    ws_wrong_key = fields.Boolean(
+        string="Calls With a Wrong Key",
+        compute="_compute_ws_key_state",
+        compute_sudo=True,
+        help="Something calls with this serial number but without the approved key, "
+        "and is not let in: the device was reset or replaced, or something else "
+        "uses its number. Computed from the key record of the device, not stored.",
+    )
+    ws_open_connection = fields.Boolean(
+        string="Unprotected Connection",
+        compute="_compute_ws_key_state",
+        compute_sudo=True,
+        help="The device calls without https, so its secure key cannot be taken. "
+        "Computed from the key record of the device, not stored.",
+    )
+
+    @api.depends("serial", "ws_last_seen")
     def _compute_ws_key_state(self):
         identities = self.env["polimex.ws.identity"]._by_endpoint(self)
         for rec in self:
@@ -120,6 +136,15 @@ class PolimexWsEndpoint(models.Model):
                 rec.ws_key_state = "waiting" if waiting else "none"
             rec.ws_check_code = identity._check_code() if waiting else False
             rec.ws_key_conflict = waiting and identity.pending_conflict
+            refused = identity._is_refused()
+            rec.ws_wrong_key = bool(
+                refused and identity.device_secret and identity.wrong_key_since
+            )
+            rec.ws_open_connection = bool(
+                refused
+                and rec.ws_key_state == "none"
+                and identity.open_connection_since
+            )
 
     def _search_ws_key_state(self, operator, value):
         if operator != "in":
@@ -186,6 +211,25 @@ class PolimexWsEndpoint(models.Model):
         if "serial" in vals:
             self._ws_refuse_chosen_serial([{"serial": True}])
         return super().write(vals)
+
+    # Every employee may write a connection record, so the buttons work only on
+    # the record of the device, which has access rights of its own.
+    def _ws_refuse_button(self):
+        raise AccessError(
+            self.env._("Open the record of the device and use the button there.")
+        )
+
+    def action_ws_enable(self):
+        self._ws_refuse_button()
+
+    def action_ws_disable(self):
+        self._ws_refuse_button()
+
+    def action_ws_allow(self):
+        self._ws_refuse_button()
+
+    def action_ws_rekey(self):
+        self._ws_refuse_button()
 
     def unlink(self):
         self.env["polimex.ws.identity"].sudo().search(

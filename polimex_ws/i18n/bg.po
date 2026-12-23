@@ -7,7 +7,7 @@ msgstr ""
 "Project-Id-Version: Odoo Server 19.0\n"
 "Report-Msgid-Bugs-To: \n"
 "POT-Creation-Date: 2026-12-14 09:54+0000\n"
-"PO-Revision-Date: 2026-12-22 18:05\n"
+"PO-Revision-Date: 2026-12-22 23:06\n"
 "Last-Translator: \n"
 "Language-Team: \n"
 "Language: bg\n"
@@ -63,6 +63,11 @@ msgstr "Разрешен от"
 #: model:ir.model.fields,field_description:polimex_ws.field_polimex_ws_identity__allowed_at
 msgid "Approved On"
 msgstr "Разрешен на"
+
+#. module: polimex_ws
+#: model:ir.model.fields,field_description:polimex_ws.field_polimex_ws_endpoint__ws_wrong_key
+msgid "Calls With a Wrong Key"
+msgstr "Извиквания с грешен ключ"
 
 #. module: polimex_ws
 #: model:ir.model.fields,field_description:polimex_ws.field_polimex_ws_identity__channel_key
@@ -263,6 +268,17 @@ msgstr ""
 " или по-малък номер се отхвърля."
 
 #. module: polimex_ws
+#: model:ir.model.fields,field_description:polimex_ws.field_polimex_ws_identity__open_connection_since
+msgid "Open Connection Since"
+msgstr "Отворена връзка от"
+
+#. module: polimex_ws
+#. odoo-python
+#: code:addons/polimex_ws/models/ws_endpoint.py:0
+msgid "Open the record of the device and use the button there."
+msgstr "Отворете записа на устройството и използвайте бутона там."
+
+#. module: polimex_ws
 #: model:ir.model.fields,field_description:polimex_ws.field_polimex_ws_identity__pending_secret
 msgid "Pending Secret"
 msgstr "Чакащ секрет"
@@ -342,6 +358,11 @@ msgstr ""
 #: model:ir.model.fields,help:polimex_ws.field_polimex_ws_endpoint__ws_proto
 msgid "Real-time protocol version negotiated on the last connection."
 msgstr "Версия на протокола в реално време, договорена при последната връзка."
+
+#. module: polimex_ws
+#: model:ir.model.fields,field_description:polimex_ws.field_polimex_ws_identity__refused_at
+msgid "Refused At"
+msgstr "Отхвърлен на"
 
 #. module: polimex_ws
 #: model:ir.model.fields,field_description:polimex_ws.field_polimex_ws_endpoint__ws_auth_fail_count
@@ -434,6 +455,27 @@ msgstr ""
 "номер. Отново се изпразва, когато устройството се свърже."
 
 #. module: polimex_ws
+#: model:ir.model.fields,help:polimex_ws.field_polimex_ws_identity__open_connection_since
+msgid ""
+"Since when the device calls without https, so that its key cannot be taken. "
+"Empty again once it sends its key over a protected connection."
+msgstr ""
+"От кога устройството се свързва без https, поради което ключът му не може да"
+" бъде приет. Изчиства се, след като то изпрати ключа си по защитена връзка."
+
+#. module: polimex_ws
+#: model:ir.model.fields,help:polimex_ws.field_polimex_ws_endpoint__ws_wrong_key
+msgid ""
+"Something calls with this serial number but without the approved key, and is"
+" not let in: the device was reset or replaced, or something else uses its "
+"number. Computed from the key record of the device, not stored."
+msgstr ""
+"Нещо се свързва с този сериен номер, но без разрешения ключ, и не се "
+"допуска: устройството е било нулирано или заменено, или нещо друго използва "
+"неговия номер. Изчислява се от записа на ключа на устройството и не се "
+"съхранява."
+
+#. module: polimex_ws
 #: model:ir.model.fields,help:polimex_ws.field_polimex_ws_identity__device_secret
 msgid ""
 "The approved key of the device. Closed to everyone; only the real-time "
@@ -447,6 +489,29 @@ msgstr ""
 #: code:addons/polimex_ws/models/ws_mixin.py:0
 msgid "The connection of a device follows its serial number."
 msgstr "Връзката на дадено устройство се определя от неговия сериен номер."
+
+#. module: polimex_ws
+#. odoo-python
+#: code:addons/polimex_ws/models/ws_proto4.py:0
+msgid ""
+"The device calls over an unprotected connection, so its secure key was not "
+"taken. Set an address that starts with https in the device. If it already "
+"does, the administrator of the server has to turn on the proxy mode of Odoo."
+msgstr ""
+"Устройството се свързва по незащитена връзка, затова неговият защитен ключ "
+"не е приет. Задайте в устройството адрес, който започва с https. Ако той "
+"вече е такъв, администраторът на сървъра трябва да включи прокси режима на "
+"Odoo."
+
+#. module: polimex_ws
+#: model:ir.model.fields,help:polimex_ws.field_polimex_ws_endpoint__ws_open_connection
+msgid ""
+"The device calls without https, so its secure key cannot be taken. Computed "
+"from the key record of the device, not stored."
+msgstr ""
+"Устройството се свързва без https, поради което защитеният му ключ не може "
+"да бъде приет. Изчислява се от записа на ключа на устройството и не се "
+"съхранява."
 
 #. module: polimex_ws
 #: model:ir.model.fields,help:polimex_ws.field_polimex_ws_endpoint__ws_needs_provisioning
@@ -464,6 +529,12 @@ msgstr ""
 #: code:addons/polimex_ws/models/ws_proto4.py:0
 msgid "The device has not sent a key yet."
 msgstr "Устройството все още не е изпратило ключ."
+
+#. module: polimex_ws
+#. odoo-python
+#: code:addons/polimex_ws/models/ws_identity.py:0
+msgid "The device is calling right now. Try again in a moment."
+msgstr "Устройството се свързва точно в момента. Опитайте отново след малко."
 
 #. module: polimex_ws
 #: model:ir.model.fields,help:polimex_ws.field_polimex_ws_endpoint__ws_online
@@ -550,6 +621,11 @@ msgid "This device already has a secure key record."
 msgstr "Това устройство вече има запис за защитен ключ."
 
 #. module: polimex_ws
+#: model:ir.model.fields,field_description:polimex_ws.field_polimex_ws_endpoint__ws_open_connection
+msgid "Unprotected Connection"
+msgstr "Незащитена връзка"
+
+#. module: polimex_ws
 #: model:ir.model.fields,field_description:polimex_ws.field_polimex_ws_identity__used_nonces
 msgid "Used Nonces"
 msgstr "Използвани nonce стойности"
@@ -563,6 +639,18 @@ msgstr "Чака от"
 #: model:ir.model.fields.selection,name:polimex_ws.selection__polimex_ws_endpoint__ws_key_state__waiting
 msgid "Waiting for Approval"
 msgstr "Чака разрешение"
+
+#. module: polimex_ws
+#: model:ir.model.fields,help:polimex_ws.field_polimex_ws_identity__refused_at
+msgid ""
+"When a call with this serial number was last refused for its key or for a "
+"connection without https; repeated calls within a minute are not counted. A "
+"later message from the device itself means that it works."
+msgstr ""
+"Кога за последно повикване с този сериен номер е било отхвърлено заради "
+"ключа му или заради връзка без https; повторните повиквания в рамките на "
+"една минута не се отчитат. Следващо съобщение от самото устройство означава,"
+" че то работи."
 
 #. module: polimex_ws
 #: model:ir.model.fields,help:polimex_ws.field_polimex_ws_identity__last_heard

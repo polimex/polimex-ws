@@ -16,8 +16,9 @@ from datetime import timedelta
 from psycopg2 import sql
 
 from odoo import api, fields, models
-from odoo.exceptions import UserError
+from odoo.exceptions import LockError, UserError
 from odoo.fields import NO_ACCESS, Domain
+from odoo.tools import SQL
 
 from odoo.addons.base.models.ir_sequence import _drop_sequences, _select_nextval
 
@@ -143,6 +144,17 @@ class PolimexWsIdentity(models.Model):
         "approved key: the device was reset or replaced, or something else uses "
         "its number. Empty again once the device connects.",
     )
+    open_connection_since = fields.Datetime(
+        readonly=True,
+        help="Since when the device calls without https, so that its key cannot be "
+        "taken. Empty again once it sends its key over a protected connection.",
+    )
+    refused_at = fields.Datetime(
+        readonly=True,
+        help="When a call with this serial number was last refused for its key or "
+        "for a connection without https; repeated calls within a minute are not "
+        "counted. A later message from the device itself means that it works.",
+    )
     last_counter = fields.Integer(
         groups=NO_ACCESS,
         default=-1,
@@ -206,6 +218,32 @@ class PolimexWsIdentity(models.Model):
         )
         self.search(silent & Domain("unclaimed", "=", True)).endpoint_id.unlink()
 
+    def _note_refused(self):
+        """Anybody can call with a serial number: one write a minute at most."""
+        now = fields.Datetime.now()
+        if not self.refused_at or self.refused_at < now - timedelta(minutes=1):
+            self.refused_at = now
+
+    def _is_refused(self):
+        """Whether the last thing heard with this serial number was refused. A
+        stranger's call, after which the device went on working, is not the
+        reason why the device is silent now."""
+        heard = self.endpoint_id.ws_last_seen
+        return bool(self.refused_at and (not heard or self.refused_at > heard))
+
+    def _wait_for_row(self):
+        """Take the row before a key is written in it. When another transaction
+        has changed it meanwhile, Odoo serves the message again - and logs the
+        query that failed: this one, not an UPDATE with the key in it."""
+        self.ensure_one()
+        self.env.cr.execute(
+            SQL(
+                "SELECT id FROM %s WHERE id = %s FOR UPDATE",
+                SQL.identifier(self._table),
+                self.id,
+            )
+        )
+
     # ------------------------------------------------------------------
     # The key waiting for a person
     # ------------------------------------------------------------------
@@ -220,7 +258,7 @@ class PolimexWsIdentity(models.Model):
         """Keep the key a device sent until a person approves it. True when
         there is something new to tell that person: a first key, or the first
         one that differs from it."""
-        self.ensure_one()
+        self._wait_for_row()
         if self.pending_secret == secret:
             return False
         news = not self.pending_conflict
@@ -238,7 +276,12 @@ class PolimexWsIdentity(models.Model):
         after the screen was opened."""
         self.ensure_one()
         # Another connection may be replacing the waiting key right now.
-        self.lock_for_update()
+        try:
+            self.lock_for_update()
+        except LockError as exc:
+            raise UserError(
+                self.env._("The device is calling right now. Try again in a moment.")
+            ) from exc
         self.invalidate_recordset(["pending_secret"])
         if not self.pending_secret:
             raise UserError(self.env._("The device has not sent a key yet."))
@@ -260,6 +303,7 @@ class PolimexWsIdentity(models.Model):
                 "pending_since": False,
                 "pending_conflict": False,
                 "wrong_key_since": False,
+                "open_connection_since": False,
             }
         )
 
@@ -275,6 +319,7 @@ class PolimexWsIdentity(models.Model):
                 "pending_since": False,
                 "pending_conflict": False,
                 "wrong_key_since": False,
+                "open_connection_since": False,
             }
         )
 
@@ -283,7 +328,7 @@ class PolimexWsIdentity(models.Model):
     # ------------------------------------------------------------------
     def _start_session(self, nonce):
         """New keys for a proven hello. False when this hello was seen before."""
-        self.ensure_one()
+        self._wait_for_row()
         used = self.used_nonces.split(",") if self.used_nonces else []
         if nonce in used:
             return False

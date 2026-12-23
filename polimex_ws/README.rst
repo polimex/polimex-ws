@@ -91,6 +91,9 @@ connects as before.
 One device has one key for the whole database. When it has records in more than
 one company, only a person who works in all of them may approve or change the key.
 
+A device that calls without the approved key, or without https, is not let in; its
+record says why, and what to do about it.
+
 A device nobody has added yet waits to be added for a week after its last call.
 At most 200 such devices are kept, 20 from one internet address.
 
