@@ -7,7 +7,7 @@ msgstr ""
 "Project-Id-Version: Odoo Server 19.0\n"
 "Report-Msgid-Bugs-To: \n"
 "POT-Creation-Date: 2026-12-14 09:54+0000\n"
-"PO-Revision-Date: 2026-12-23 10:17\n"
+"PO-Revision-Date: 2026-12-23 13:04\n"
 "Last-Translator: \n"
 "Language-Team: \n"
 "Language: bg\n"
@@ -527,11 +527,13 @@ msgstr ""
 #: model:ir.model.fields,help:polimex_ws.field_polimex_ws_endpoint__ws_needs_provisioning
 msgid ""
 "The device has no secure key yet (blank or the insecure 0000 placeholder). "
-"Re-key it so it presents a real generated credential."
+"Re-key it so it presents a real generated credential. Computed from the key "
+"of the connection, not stored."
 msgstr ""
-"Устройството все още няма сигурен ключ (празен или несигурният запълващ "
-"0000). Сменете му ключа, за да представя наистина генерирани данни за "
-"удостоверяване."
+"Устройството все още е без защитен ключ (ключът е празен или е незащитеният "
+"временен 0000). Сменете ключа, така че устройството да представи реално "
+"генерирани идентификационни данни. Изчислява се от ключа на връзката, не се "
+"съхранява."
 
 #. module: polimex_ws
 #. odoo-python
@@ -550,10 +552,12 @@ msgstr "Устройството се свързва точно в момент�
 #: model:ir.model.fields,help:polimex_ws.field_polimex_ws_endpoint__ws_online
 msgid ""
 "The device is currently connected in real time (activity within the last two"
-" heartbeat intervals)."
+" heartbeat intervals). Computed from the time of the last real-time "
+"activity, not stored."
 msgstr ""
-"Устройството е свързано в реално време в момента (активност през последните "
-"два интервала на сигнала за живот)."
+"Устройството в момента е свързано в реално време (има активност в рамките на"
+" последните два интервала на сигнала за живот (heartbeat)). Изчислява се от "
+"времето на последната активност в реално време, не се съхранява."
 
 #. module: polimex_ws
 #. odoo-python

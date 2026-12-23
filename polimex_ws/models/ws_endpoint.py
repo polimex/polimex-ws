@@ -72,7 +72,8 @@ class PolimexWsEndpoint(models.Model):
         compute="_compute_ws_needs_provisioning",
         search="_search_ws_needs_provisioning",
         help="The device has no secure key yet (blank or the insecure 0000 "
-        "placeholder). Re-key it so it presents a real generated credential.",
+        "placeholder). Re-key it so it presents a real generated credential. "
+        "Computed from the key of the connection, not stored.",
     )
 
     # The keys themselves are in polimex.ws.identity. There is no field here
@@ -331,7 +332,8 @@ class PolimexWsEndpoint(models.Model):
         # Also asked for a person who opens a door and not the module's record.
         compute_sudo=True,
         help="The device is currently connected in real time (activity within "
-        "the last two heartbeat intervals).",
+        "the last two heartbeat intervals). Computed from the time of the last "
+        "real-time activity, not stored.",
     )
     ws_provision_pending = fields.Boolean(
         string="Settings Pending Delivery",
