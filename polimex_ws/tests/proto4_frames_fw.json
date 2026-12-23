@@ -88,6 +88,12 @@
 			"text":	"{\"event_name\":\"hr_rfid\",\"data\":{\"v\":4,\"s\":\"463636\",\"k\":\"9F3A\",\"t\":\"tn_close\",\"ch\":\"polimex_iot\",\"sid\":31,\"reason\":\"idle\",\"m\":5,\"sig\":\"22e8aa8321c7552a\"}}"
 		}, {
 			"n":	13,
+			"dir":	"up",
+			"what":	"signed: tunnel close that refuses a tn_tx: seq names it",
+			"nonce":	"ffffffffffffffffffffffffffffffff",
+			"text":	"{\"event_name\":\"hr_rfid\",\"data\":{\"v\":4,\"s\":\"463636\",\"k\":\"9F3A\",\"t\":\"tn_close\",\"ch\":\"polimex_iot\",\"sid\":32,\"reason\":\"bad_frame\",\"seq\":7,\"m\":6,\"sig\":\"e716eecf1f5c9ff1\"}}"
+		}, {
+			"n":	14,
 			"dir":	"down",
 			"what":	"sync (signed)",
 			"nonce":	"ffffffffffffffffffffffffffffffff",
@@ -96,13 +102,13 @@
 			"unit":	"takes it (right signature, counter above the last one) and introduces itself again",
 			"payload":	"{\"t\":\"hr_rfid.sync\",\"pending_cmds\":0,\"m\":6,\"sig\":\"b8df17a23c0d9ad7\"}"
 		}, {
-			"n":	14,
+			"n":	15,
 			"dir":	"up",
 			"what":	"subscribe (introduction of an accepted unit)",
 			"nonce":	"615a6f6357d11d8522be4855017dbdec",
 			"text":	"{\"event_name\":\"subscribe\",\"data\":{\"channels\":[\"hr_rfid#463636#9F3A\",\"polimex_iot#463636#9F3A\",\"hr_rfid#463636#dbc2db9a3209ad87\",\"polimex_iot#463636#dbc2db9a3209ad87\"],\"last\":184523}}"
 		}, {
-			"n":	15,
+			"n":	16,
 			"dir":	"up",
 			"what":	"hello of an accepted unit - no enroll",
 			"nonce":	"615a6f6357d11d8522be4855017dbdec",
