@@ -361,6 +361,8 @@ class PolimexWsIdentity(models.Model):
         self.ensure_one()
         if not self.session_key:
             return "it has no live connection"
+        if not proto4.within_limits(data):
+            return "it is nested too deep or has a name that is not in ASCII"
         if not proto4.check_frame(self.session_key, data):
             return "its signature does not match what arrived"
         counter = data["m"]

@@ -202,6 +202,59 @@ class PolimexWsEndpoint(models.Model):
                 self.env._("The serial number is set on the record of the device.")
             )
 
+    @api.model
+    def _search(self, domain, *args, bypass_access=False, **kwargs):
+        """A person finds and reads the connections of the devices they may
+        open, as core does with messages and attachments. Core reads fields
+        through here too. A check of access to the record is not enough and not
+        used: it is asked before a new device is saved, when the device behind
+        the connection is not there yet."""
+        if not (self.env.su or bypass_access):
+            readable = Domain.FALSE
+            for model in self._ws_host_models():
+                hosts = model.sudo(False)
+                if hosts.has_access("read"):
+                    query = hosts._search([])
+                    link = hosts._field_to_sql(hosts._table, "endpoint_id", query)
+                    readable |= Domain("id", "in", query.subselect(link))
+            domain = Domain(domain) & readable
+        return super()._search(domain, *args, bypass_access=bypass_access, **kwargs)
+
+    def _ws_check_writer(self):
+        """Odoo writes the fields a device record shares with its connection as
+        the person who changes that record, so every employee has to be able to
+        write here. What decides is the record of the device: whoever may not
+        change it does not change its connection either. Asked for all companies
+        of the person: when a device moves to another one, its record is there
+        already."""
+        if self.env.su:
+            return
+        companies = list(self.env.user._get_company_ids())
+        may_add = any(
+            hosts.sudo(False).has_access("create") for hosts in self._ws_host_models()
+        )
+        for endpoint in self:
+            devices = [
+                hosts.sudo(False).with_context(allowed_company_ids=companies)
+                for hosts in endpoint._ws_hosts()
+                if hosts
+            ]
+            if not devices and may_add:
+                raise AccessError(
+                    self.env._(
+                        "The device with serial number %s is not added yet. Add it "
+                        "first.",
+                        endpoint.sudo().serial,
+                    )
+                )
+            if not any(hosts._filtered_access("write") for hosts in devices):
+                raise AccessError(
+                    self.env._(
+                        "Only a person who may change the device can change its "
+                        "connection. Ask a person who manages the devices."
+                    )
+                )
+
     @api.model_create_multi
     def create(self, vals_list):
         self._ws_refuse_chosen_serial(vals_list)
@@ -210,10 +263,11 @@ class PolimexWsEndpoint(models.Model):
     def write(self, vals):
         if "serial" in vals:
             self._ws_refuse_chosen_serial([{"serial": True}])
+        self._ws_check_writer()
         return super().write(vals)
 
-    # Every employee may write a connection record, so the buttons work only on
-    # the record of the device, which has access rights of its own.
+    # The buttons work with elevated rights, which _ws_check_writer lets through.
+    # So they work only on the record of the device, with its own access rights.
     def _ws_refuse_button(self):
         raise AccessError(
             self.env._("Open the record of the device and use the button there.")
@@ -274,6 +328,8 @@ class PolimexWsEndpoint(models.Model):
         string="Real-time Online",
         compute="_compute_ws_online",
         search="_search_ws_online",
+        # Also asked for a person who opens a door and not the module's record.
+        compute_sudo=True,
         help="The device is currently connected in real time (activity within "
         "the last two heartbeat intervals).",
     )

@@ -7,7 +7,7 @@ msgstr ""
 "Project-Id-Version: Odoo Server 19.0\n"
 "Report-Msgid-Bugs-To: \n"
 "POT-Creation-Date: 2026-12-14 09:54+0000\n"
-"PO-Revision-Date: 2026-12-22 23:06\n"
+"PO-Revision-Date: 2026-12-23 10:17\n"
 "Last-Translator: \n"
 "Language-Team: \n"
 "Language: bg\n"
@@ -266,6 +266,16 @@ msgid ""
 msgstr ""
 "Номерът на последното съобщение, прието по текущата връзка; съобщение с този"
 " или по-малък номер се отхвърля."
+
+#. module: polimex_ws
+#. odoo-python
+#: code:addons/polimex_ws/models/ws_endpoint.py:0
+msgid ""
+"Only a person who may change the device can change its connection. Ask a "
+"person who manages the devices."
+msgstr ""
+"Само лице, което има право да променя устройството, може да променя връзката"
+" му. Обърнете се към лице, което управлява устройствата."
 
 #. module: polimex_ws
 #: model:ir.model.fields,field_description:polimex_ws.field_polimex_ws_identity__open_connection_since
@@ -568,6 +578,13 @@ msgstr ""
 #: model:ir.model.fields,help:polimex_ws.field_polimex_ws_identity__endpoint_id
 msgid "The device this key belongs to, by its serial number."
 msgstr "Устройството, на което принадлежи този ключ, по неговия сериен номер."
+
+#. module: polimex_ws
+#. odoo-python
+#: code:addons/polimex_ws/models/ws_endpoint.py:0
+msgid "The device with serial number %s is not added yet. Add it first."
+msgstr ""
+"Устройството със сериен номер %s все още е недобавено. Първо го добавете."
 
 #. module: polimex_ws
 #. odoo-python

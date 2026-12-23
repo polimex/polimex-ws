@@ -91,6 +91,15 @@ connects as before.
 One device has one key for the whole database. When it has records in more than
 one company, only a person who works in all of them may approve or change the key.
 
+The connection of a device can be changed only by a person who may change the
+device itself, on its record in the Access Control or the IoT app. The
+connection, with the key of a device with older firmware, is seen only by people
+who may open the record of the device.
+
+When the record of a connected device with newer firmware is archived, or taken
+back from the archive, Odoo asks the device to introduce itself again. If the
+other app still uses the device, it stays connected for that app.
+
 A device that calls without the approved key, or without https, is not let in; its
 record says why, and what to do about it.
 

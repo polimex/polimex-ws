@@ -7,6 +7,7 @@ RFC 8785, section 3.2.3.
 """
 
 import json
+from unittest.mock import patch
 
 from odoo.tests import BaseCase, tagged
 from odoo.tools import file_open
@@ -113,6 +114,38 @@ class TestProto4Signing(BaseCase):
         ):
             with self.subTest(name), self.assertRaises(ValueError):
                 proto4.canonical({"value": value})
+
+    def test_what_the_device_would_not_read_is_not_signed(self):
+        """Its limits: names in ASCII, eight objects or lists in one another."""
+
+        def nested(levels):
+            value = 1
+            for level in range(levels):
+                value = [value] if level % 2 else {"a": value}
+            return value
+
+        sign = proto4.sign_frame
+        frame = sign(self.session, {"value": nested(7)}, 1)
+        self.assertTrue(proto4.check_frame(self.session, frame))
+        for name, value in (
+            ("nine levels", nested(8)),
+            ("a name in Cyrillic", {"\u0438\u043c\u0435": 1}),
+            ("the same inside a list", [{"\u0438\u043c\u0435": 1}]),
+        ):
+            with self.subTest(name), self.assertRaises(ValueError):
+                sign(self.session, {"value": value}, 1)
+        frame = sign(self.session, {"value": "\u0438\u043c\u0435"}, 1)
+        self.assertTrue(proto4.check_frame(self.session, frame), "a text may be in it")
+
+    def test_what_is_beyond_the_limits_is_not_taken_either(self):
+        """However well it is signed; and it is told from a wrong signature."""
+        for value in ([[[[[[[[1]]]]]]]], {"\u0438\u043c\u0435": 1}):
+            with self.subTest(value):
+                with patch.object(proto4, "_check_limits"):
+                    frame = proto4.sign_frame(self.session, {"value": value}, 1)
+                    self.assertTrue(proto4.check_frame(self.session, frame))
+                self.assertFalse(proto4.within_limits(frame))
+                self.assertFalse(proto4.check_frame(self.session, frame))
 
     def test_frames_that_no_side_takes(self):
         """Signed correctly, but one of the two sides cannot read them."""

@@ -1,0 +1,112 @@
+{
+	"about":	"Odoo Bus proto 4 - one exchange as the iCON1XX 100.1 firmware code produces it on the host (test/host/test_odoows_p4_interop.cpp). The key is the TEST key of proto4_vectors.json. up = unit -> Odoo (text = the exact websocket text frame); down = Odoo -> unit (payload = message.payload of the bus item). Nothing here was produced on a module or sent over a network.",
+	"device_secret":	"00112233445566778899aabbccddeeff0123456789abcdeffedcba9876543210",
+	"s":	"463636",
+	"k":	"9F3A",
+	"nonce":	"ffffffffffffffffffffffffffffffff",
+	"snonce":	"00000000000000000000000000000001",
+	"session_key":	"f16782aca00ee1472d45291fcfec8d26f7508857ba4550e99acfbb836273fedb",
+	"frames":	[{
+			"n":	1,
+			"dir":	"up",
+			"what":	"subscribe (first introduction)",
+			"nonce":	"0123456789abcdef0011223344556677",
+			"text":	"{\"event_name\":\"subscribe\",\"data\":{\"channels\":[\"hr_rfid#463636#9F3A\",\"polimex_iot#463636#9F3A\",\"hr_rfid#463636#b30a994871d73d55\",\"polimex_iot#463636#b30a994871d73d55\"],\"last\":0}}"
+		}, {
+			"n":	2,
+			"dir":	"up",
+			"what":	"hello with enroll (the unit is not accepted)",
+			"nonce":	"0123456789abcdef0011223344556677",
+			"text":	"{\"event_name\":\"hr_rfid\",\"data\":{\"v\":4,\"s\":\"463636\",\"k\":\"9F3A\",\"t\":\"hello\",\"nonce\":\"0123456789abcdef0011223344556677\",\"auth\":\"b07a855e6ca16500b36e1e676cb6516e4d730b53ce572802ecf0ed70d3bd5b17\",\"enroll\":{\"secret\":\"00112233445566778899aabbccddeeff0123456789abcdeffedcba9876543210\"},\"fw\":\"2.00\",\"hw\":\"100.1\",\"ctrl\":[1,2],\"cap\":{\"tunnel\":1,\"tun_tcp\":0,\"ev_batch\":20,\"local\":1,\"cors\":1,\"tun_tcp_max\":3,\"tun_ports\":[0,2]},\"ch\":[\"hr_rfid\",\"polimex_iot\"],\"lan\":{\"ip\":\"192.168.1.50\",\"port\":80,\"scheme\":\"http\"}}}",
+			"enroll":	true
+		}, {
+			"n":	3,
+			"dir":	"down",
+			"what":	"refusal: the key waits for a person",
+			"nonce":	"0123456789abcdef0011223344556677",
+			"channel":	"hr_rfid#463636#9F3A",
+			"type":	"hr_rfid.hello_ack",
+			"unit":	"takes it (own nonce, hello unanswered): leaves the channel for 300 s, keeps the same key, writes nothing",
+			"payload":	"{\"ok\":false,\"proto\":4,\"nonce\":\"0123456789abcdef0011223344556677\",\"err\":\"inactive\",\"state\":\"pending_enable\"}"
+		}, {
+			"n":	4,
+			"dir":	"up",
+			"what":	"subscribe (introduction after the person enabled the unit)",
+			"nonce":	"ffffffffffffffffffffffffffffffff",
+			"text":	"{\"event_name\":\"subscribe\",\"data\":{\"channels\":[\"hr_rfid#463636#9F3A\",\"polimex_iot#463636#9F3A\",\"hr_rfid#463636#89744eed1dc04ead\",\"polimex_iot#463636#89744eed1dc04ead\"],\"last\":0}}"
+		}, {
+			"n":	5,
+			"dir":	"up",
+			"what":	"hello after enabling - still with enroll: the unit learns it is accepted only from the answer",
+			"nonce":	"ffffffffffffffffffffffffffffffff",
+			"text":	"{\"event_name\":\"hr_rfid\",\"data\":{\"v\":4,\"s\":\"463636\",\"k\":\"9F3A\",\"t\":\"hello\",\"nonce\":\"ffffffffffffffffffffffffffffffff\",\"auth\":\"32c5b484ad5347334a3babfa87d9ff11fbacf2a6f944a853d9c54ba33378c7e8\",\"enroll\":{\"secret\":\"00112233445566778899aabbccddeeff0123456789abcdeffedcba9876543210\"},\"fw\":\"2.00\",\"hw\":\"100.1\",\"ctrl\":[1,2],\"cap\":{\"tunnel\":1,\"tun_tcp\":0,\"ev_batch\":20,\"local\":1,\"cors\":1,\"tun_tcp_max\":3,\"tun_ports\":[0,2]},\"ch\":[\"hr_rfid\",\"polimex_iot\"],\"lan\":{\"ip\":\"192.168.1.50\",\"port\":80,\"scheme\":\"http\"}}}",
+			"enroll":	true
+		}, {
+			"n":	6,
+			"dir":	"down",
+			"what":	"accepted answer (signed with the session key)",
+			"nonce":	"ffffffffffffffffffffffffffffffff",
+			"channel":	"hr_rfid#463636#89744eed1dc04ead",
+			"type":	"hr_rfid.hello_ack",
+			"unit":	"computes the session key from snonce, checks the signature, adopts the key, marks itself accepted (one write)",
+			"payload":	"{\"t\":\"hr_rfid.hello_ack\",\"ok\":true,\"proto\":4,\"snonce\":\"00000000000000000000000000000001\",\"srv_ts\":\"2026-12-22 16:00:00\",\"hb_interval\":30,\"ack_timeout\":8,\"rl\":{\"rate\":5,\"burst\":8},\"err\":null,\"m\":5,\"sig\":\"75e2f9cf7d351a5b\"}"
+		}, {
+			"n":	7,
+			"dir":	"up",
+			"what":	"signed: heartbeat",
+			"nonce":	"ffffffffffffffffffffffffffffffff",
+			"text":	"{\"event_name\":\"hr_rfid\",\"data\":{\"v\":4,\"s\":\"463636\",\"k\":\"9F3A\",\"t\":\"hb\",\"n\":1,\"ctrl\":[1,2],\"m\":0,\"sig\":\"79fe2c62f4d4abf0\"}}"
+		}, {
+			"n":	8,
+			"dir":	"up",
+			"what":	"signed: event batch",
+			"nonce":	"ffffffffffffffffffffffffffffffff",
+			"text":	"{\"event_name\":\"hr_rfid\",\"data\":{\"v\":4,\"s\":\"463636\",\"k\":\"9F3A\",\"t\":\"ev\",\"bid\":774,\"ev\":[{\"id\":2,\"event_n\":13,\"card\":\"0004419912\",\"reader\":1,\"dt\":\"00\",\"date\":\"12.22.26\",\"time\":\"16:00:05\",\"day\":2,\"err\":0,\"cmd\":\"FA\",\"bos\":17,\"tos\":20}],\"m\":1,\"sig\":\"cecac4d9aaa7f023\"}}"
+		}, {
+			"n":	9,
+			"dir":	"up",
+			"what":	"signed: command response",
+			"nonce":	"ffffffffffffffffffffffffffffffff",
+			"text":	"{\"event_name\":\"hr_rfid\",\"data\":{\"v\":4,\"s\":\"463636\",\"k\":\"9F3A\",\"t\":\"rsp\",\"cid\":9812,\"r\":{\"id\":2,\"c\":\"D1\",\"e\":0,\"d\":\"0000\"},\"m\":2,\"sig\":\"da9c743d84226007\"}}"
+		}, {
+			"n":	10,
+			"dir":	"up",
+			"what":	"signed: tunnel frames",
+			"nonce":	"ffffffffffffffffffffffffffffffff",
+			"text":	"{\"event_name\":\"hr_rfid\",\"data\":{\"v\":4,\"s\":\"463636\",\"k\":\"9F3A\",\"t\":\"tn\",\"ch\":\"polimex_iot\",\"sid\":31,\"seq\":104,\"fr\":[\"AURh0AM=\"],\"st\":\"ok\",\"m\":3,\"sig\":\"3d1b64f86621d259\"}}"
+		}, {
+			"n":	11,
+			"dir":	"up",
+			"what":	"signed: tunnel open answer",
+			"nonce":	"ffffffffffffffffffffffffffffffff",
+			"text":	"{\"event_name\":\"hr_rfid\",\"data\":{\"v\":4,\"s\":\"463636\",\"k\":\"9F3A\",\"t\":\"tn_open_ack\",\"ch\":\"polimex_iot\",\"sid\":31,\"ok\":true,\"err\":null,\"m\":4,\"sig\":\"4e1fb8fe118f5293\"}}"
+		}, {
+			"n":	12,
+			"dir":	"up",
+			"what":	"signed: tunnel close",
+			"nonce":	"ffffffffffffffffffffffffffffffff",
+			"text":	"{\"event_name\":\"hr_rfid\",\"data\":{\"v\":4,\"s\":\"463636\",\"k\":\"9F3A\",\"t\":\"tn_close\",\"ch\":\"polimex_iot\",\"sid\":31,\"reason\":\"idle\",\"m\":5,\"sig\":\"22e8aa8321c7552a\"}}"
+		}, {
+			"n":	13,
+			"dir":	"down",
+			"what":	"sync (signed)",
+			"nonce":	"ffffffffffffffffffffffffffffffff",
+			"channel":	"hr_rfid#463636#89744eed1dc04ead",
+			"type":	"hr_rfid.sync",
+			"unit":	"takes it (right signature, counter above the last one) and introduces itself again",
+			"payload":	"{\"t\":\"hr_rfid.sync\",\"pending_cmds\":0,\"m\":6,\"sig\":\"b8df17a23c0d9ad7\"}"
+		}, {
+			"n":	14,
+			"dir":	"up",
+			"what":	"subscribe (introduction of an accepted unit)",
+			"nonce":	"615a6f6357d11d8522be4855017dbdec",
+			"text":	"{\"event_name\":\"subscribe\",\"data\":{\"channels\":[\"hr_rfid#463636#9F3A\",\"polimex_iot#463636#9F3A\",\"hr_rfid#463636#dbc2db9a3209ad87\",\"polimex_iot#463636#dbc2db9a3209ad87\"],\"last\":184523}}"
+		}, {
+			"n":	15,
+			"dir":	"up",
+			"what":	"hello of an accepted unit - no enroll",
+			"nonce":	"615a6f6357d11d8522be4855017dbdec",
+			"text":	"{\"event_name\":\"hr_rfid\",\"data\":{\"v\":4,\"s\":\"463636\",\"k\":\"9F3A\",\"t\":\"hello\",\"nonce\":\"615a6f6357d11d8522be4855017dbdec\",\"auth\":\"682cd083e5e2131e21c1a7d566619b28214e948228368c821a5ac7ab53ef8323\",\"fw\":\"2.00\",\"hw\":\"100.1\",\"ctrl\":[1,2],\"cap\":{\"tunnel\":1,\"tun_tcp\":0,\"ev_batch\":20,\"local\":1,\"cors\":1,\"tun_tcp_max\":3,\"tun_ports\":[0,2]},\"ch\":[\"hr_rfid\",\"polimex_iot\"]}}",
+			"enroll":	false
+		}]
+}

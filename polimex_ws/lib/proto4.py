@@ -40,6 +40,9 @@ SERVER_NONCE_HEX_LEN = 32
 COUNTER_MAX = 2**32 - 1
 # Whole numbers both sides hold exactly (RFC 8785, Appendix B).
 SAFE_INTEGER_MAX = 2**53 - 1
+# Objects and lists inside one another in a signed frame, the frame included.
+# The device reads no deeper and drops such a frame without a word.
+DEPTH_MAX = 8
 
 _KEY_RE = re.compile(r"[0-9a-f]{%d}" % KEY_HEX_LEN)
 _NONCE_RE = re.compile(r"[0-9a-f]{%d}" % NONCE_HEX_LEN)
@@ -173,9 +176,34 @@ def check_code(device_secret, serial):
     return hashlib.sha256(text.encode("utf-8")).hexdigest()[:CHECK_CODE_LEN]
 
 
+def _check_limits(value, depth=1):
+    """Refuse what the device would not read: it takes names in ASCII only and
+    a limited depth, and drops the rest without a word."""
+    if not isinstance(value, dict | list | tuple):
+        return
+    if depth > DEPTH_MAX:
+        raise ValueError("the frame is nested too deep")
+    if isinstance(value, dict):
+        if not all(isinstance(name, str) and name.isascii() for name in value):
+            raise ValueError("a property name must be ASCII text")
+        value = value.values()
+    for item in value:
+        _check_limits(item, depth + 1)
+
+
+def within_limits(data):
+    """Whether a received frame keeps the limits both sides agreed on."""
+    try:
+        _check_limits(data)
+    except ValueError:
+        return False
+    return True
+
+
 def frame_sig(session_key, data):
     """Signature of a frame: everything in ``data`` except ``sig`` itself."""
     unsigned = {name: value for name, value in data.items() if name != "sig"}
+    _check_limits(unsigned)
     return _hmac_hex(session_key, canonical(unsigned))[:SIG_HEX_LEN]
 
 

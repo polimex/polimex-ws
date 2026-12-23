@@ -92,14 +92,30 @@ class PolimexWsMixin(models.AbstractModel):
         if identity.device_secret and sum(map(len, self._ws_hosts())) == 1:
             identity._forget()
 
+    def write(self, vals):
+        """The device learns which apps serve it from the answer to its hello.
+        One whose record is archived would go on sending on the channel what
+        nobody takes there any more; one whose record is back would not be
+        served until its next hello."""
+        changed = self.browse()
+        if "active" in vals:
+            changed = self.filtered(lambda rec: rec.active != bool(vals["active"]))
+        res = super().write(vals)
+        changed._ws_ask_for_new_hello()
+        return res
+
     def unlink(self):
-        """Ask a connected device to say hello again: with its record gone it
-        would stay on the line unheard, instead of waiting to be added."""
+        """With its record gone a connected device would stay on the line
+        unheard, instead of waiting to be added."""
         if "endpoint_id" in self._fields:
-            for rec in self:
-                if rec._ws_identity().device_secret:
-                    rec._ws_send(SYNC, {"pending_cmds": 0})
+            self._ws_ask_for_new_hello()
         return super().unlink()
+
+    def _ws_ask_for_new_hello(self):
+        """Ask connected devices with an approved key to say hello again."""
+        for rec in self:
+            if rec._ws_identity().device_secret:
+                rec._ws_send(SYNC, {"pending_cmds": 0})
 
     def _ws_tell_people(self, text):
         """A note on every record of the device in use: the people of each app

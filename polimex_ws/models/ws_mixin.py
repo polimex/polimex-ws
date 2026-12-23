@@ -264,6 +264,7 @@ class PolimexWsMixin(models.AbstractModel):
         channel credential is the device ``key`` it already holds. A device with
         no key yet adopts it on the first authenticated hello (TOFU,
         :meth:`_ws_check_hello`)."""
+        self.check_access("write")
         for rec in self:
             rec.sudo().write({"ws_enabled": True, "ws_provision_pending": True})
             rec.message_post(body=self.env._("Real-time channel enabled."))
@@ -274,6 +275,7 @@ class PolimexWsMixin(models.AbstractModel):
         signal a connected device (AC sends a ``bye`` + kicks the socket so it
         parks on HTTP; IoT flips local state only, because on a co-installed
         system the socket is shared with the AC channel - Q3, FW 2026-07-16)."""
+        self.check_access("write")
         for rec in self:
             rec._ws_before_disable()
             rec.sudo().write({"ws_enabled": False, "ws_provision_pending": True})
