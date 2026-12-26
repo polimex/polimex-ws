@@ -26,7 +26,6 @@ from psycopg2.errors import UniqueViolation
 
 from odoo import api, fields, models
 from odoo.exceptions import ConcurrencyError, UserError
-from odoo.tools import str2bool
 
 from odoo.addons.bus.websocket import wsrequest
 
@@ -511,7 +510,7 @@ class PolimexWsMixin(models.AbstractModel):
         if wsrequest and wsrequest.httprequest.scheme == "https":
             return True
         params = self.env["ir.config_parameter"].sudo()
-        return str2bool(params.get_param(WS_TRUSTED_LAN_PARAM, "False"), False)
+        return params.get_bool(WS_TRUSTED_LAN_PARAM)
 
     # ------------------------------------------------------------------
     # Answer to a hello

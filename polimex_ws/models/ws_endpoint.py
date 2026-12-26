@@ -204,22 +204,24 @@ class PolimexWsEndpoint(models.Model):
             )
 
     @api.model
-    def _search(self, domain, *args, bypass_access=False, **kwargs):
+    def _access_domain(self, operation):
         """A person finds and reads the connections of the devices they may
-        open, as core does with messages and attachments. Core reads fields
-        through here too. A check of access to the record is not enough and not
-        used: it is asked before a new device is saved, when the device behind
-        the connection is not there yet."""
-        if not (self.env.su or bypass_access):
-            readable = Domain.FALSE
-            for model in self._ws_host_models():
-                hosts = model.sudo(False)
-                if hosts.has_access("read"):
-                    query = hosts._search([])
-                    link = hosts._field_to_sql(hosts._table, "endpoint_id", query)
-                    readable |= Domain("id", "in", query.subselect(link))
-            domain = Domain(domain) & readable
-        return super()._search(domain, *args, bypass_access=bypass_access, **kwargs)
+        open. Creating and changing are open to every employee here, see
+        `_ws_check_writer`; only an administrator deletes. A device being added is not there yet when Odoo asks
+        about its connection: `polimex.ws.mixin.create` answers for it."""
+        domain = super()._access_domain(operation)
+        if operation != "read":
+            return domain
+        # Not Domain.FALSE: whoever works with no devices finds none, and is not
+        # stopped with an error on the page of something else.
+        readable = Domain("id", "in", [0])
+        for model in self._ws_host_models():
+            hosts = model.sudo(False)
+            if hosts.has_access("read"):
+                query = hosts._search([])
+                link = hosts._field_to_sql(hosts._table, "endpoint_id", query)
+                readable |= Domain("id", "in", query.subselect(link))
+        return domain & readable
 
     def _ws_check_writer(self):
         """Odoo writes the fields a device record shares with its connection as

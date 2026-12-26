@@ -1,0 +1,4 @@
+id,name,model_id,group_id/id,operation,domain
+access_polimex_ws_endpoint_user,polimex.ws.endpoint.user,polimex.ws.endpoint,base.group_user,cru,
+access_polimex_ws_endpoint_system,polimex.ws.endpoint.system,polimex.ws.endpoint,base.group_system,crud,
+access_polimex_ws_identity_system,polimex.ws.identity.system,polimex.ws.identity,base.group_system,r,

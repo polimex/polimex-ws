@@ -29,6 +29,23 @@ from psycopg2 import sql
 
 _logger = logging.getLogger(__name__)
 
+
+def free_old_rights(cr, module):
+    """Free the external ids of the access rights and record rules of Odoo 19.
+
+    ``ir.model.access`` and ``ir.rule`` are one model since Odoo 20, ``ir.access``,
+    and ``security/ir.access.csv`` keeps their external ids: an id that still points
+    to the old model stops the update with "found record of different model"."""
+    cr.execute(
+        """
+        DELETE FROM ir_model_data
+              WHERE module = %s
+                AND model IN ('ir.model.access', 'ir.rule')
+        """,
+        [module],
+    )
+
+
 # Endpoint credential/presence columns that may exist on a host table and must
 # be carried over. serial is handled separately (the dedup key).
 _EP_COLS = (

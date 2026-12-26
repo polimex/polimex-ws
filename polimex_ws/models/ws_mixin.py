@@ -28,7 +28,7 @@ from datetime import timedelta
 
 from odoo import api, fields, models
 from odoo.exceptions import AccessError, ConcurrencyError
-from odoo.service.model import PG_CONCURRENCY_EXCEPTIONS_TO_RETRY
+from odoo.sql_db import PG_CONCURRENCY_EXCEPTIONS_TO_RETRY
 from odoo.tools import consteq
 
 _logger = logging.getLogger(__name__)
@@ -50,8 +50,8 @@ WS_PROTO_4 = 4
 # (FW answer Q5, 2026-07-16). The canonical parameter lives in this neutral
 # module; the two legacy per-app names are read as a documented fallback so an
 # existing single-app install keeps working and a co-installed system configures
-# the secret only once. This is a DATA-level lookup (get_param returns None when
-# a row is absent), NOT a module dependency.
+# the secret only once. This is a DATA-level lookup (get_str returns an empty text
+# when a row is absent), NOT a module dependency.
 WS_FW_SECRET_PARAM = "polimex_ws.ws_fw_secret"
 WS_FW_SECRET_PARAM_FALLBACKS = (
     "polimex_iot.ws_fw_secret",
@@ -115,6 +115,10 @@ TN_ACK = "hr_rfid.tn_ack"
 class PolimexWsMixin(models.AbstractModel):
     _name = "polimex.ws.mixin"
     _description = "Polimex Secure WebSocket Transport (shared base)"
+    # The record of the device decides about its connection, not the other way
+    # round (`polimex.ws.endpoint._access_domain`): asked both ways, neither
+    # question would ever end.
+    _check_inherits_access = False
 
     # ------------------------------------------------------------------
     # Presence
@@ -126,7 +130,7 @@ class PolimexWsMixin(models.AbstractModel):
         the heartbeat interval share the same canonical-then-fallback rule."""
         icp = self.env["ir.config_parameter"].sudo()
         for name in (primary,) + tuple(fallbacks):
-            value = icp.get_param(name)
+            value = icp.get_str(name)
             if value:
                 return value
         return default
@@ -225,6 +229,9 @@ class PolimexWsMixin(models.AbstractModel):
                 if ep_vals:
                     endpoint.write(ep_vals)
                 vals["endpoint_id"] = endpoint.id
+                # Odoo asks whether the person may read the connection before
+                # the device, which gives them that right, is saved.
+                self.env._add_to_access_cache(endpoint)
         return super().create(vals_list)
 
     def _ws_refuse_chosen_endpoint(self):
@@ -426,7 +433,7 @@ class PolimexWsMixin(models.AbstractModel):
             # Re-arm the per-frame validation marker for the SIBLING branch of
             # a co-installed system: the handler savepoint above just wiped
             # precommit.data (exit flush runs the queued bus precommit
-            # callback; a rollback runs cr.clear()). Reaching this point means
+            # callback; a rollback runs precommit.clear()). Reaching this point means
             # the hello VALIDATED; gated on the secret so an unverified
             # no-secret hello never mints a marker (whose short-circuit path
             # would advance the watermark from an unproven n).
@@ -459,7 +466,7 @@ class PolimexWsMixin(models.AbstractModel):
             # Not the device's doing: another transaction wrote the same row
             # at the same moment (the module's HTTP heartbeat stamps the row
             # this message stamps too). Odoo replays the whole message
-            # (odoo/service/model.py, retrying), and only if the clash reaches
+            # (odoo/http/retrying.py), and only if the clash reaches
             # it. Caught here, the transaction stays aborted, the note below
             # fails in it and the socket is closed on a message that was fine.
             raise
@@ -506,7 +513,7 @@ class PolimexWsMixin(models.AbstractModel):
         after the handler savepoint: the savepoint's exit flush runs queued
         precommit callbacks (``bus._sendone`` defers the ack row insert to
         one) and ``Callbacks.run()``/``clear()`` wipe ``precommit.data`` with
-        them - as does a failed handler's rollback (``cr.clear()``). Without
+        them - as does a failed handler's rollback (``precommit.clear()``). Without
         the re-arm the sibling branch would false-nack again on exactly those
         paths (odoo/sql_db.py ``_FlushingSavepoint``, tools/misc.py
         ``Callbacks``)."""

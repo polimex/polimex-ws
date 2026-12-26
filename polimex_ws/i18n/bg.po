@@ -714,12 +714,12 @@ msgstr ""
 msgid "Whether the permanent real-time connection is enabled for this device."
 msgstr "Дали постоянната връзка в реално време е включена за това устройство."
 
-#. module: base
+#. module: polimex_ws
 #: model:ir.module.module,shortdesc:base.module_polimex_ws
 msgid "Polimex Secure WebSocket Transport"
 msgstr "Polimex Secure WebSocket Transport"
 
-#. module: base
+#. module: polimex_ws
 #: model:ir.module.module,summary:base.module_polimex_ws
 msgid ""
 "Shared secure-websocket transport base (device hello/HMAC auth, anti-replay,"

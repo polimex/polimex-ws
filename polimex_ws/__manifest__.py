@@ -4,7 +4,7 @@
     "summary": "Shared secure-websocket transport base (device hello/HMAC auth, "
     "anti-replay, TOFU re-key, bus publish and tunnel ingress) reused "
     "by hr_rfid Access Control and Polimex IoT.",
-    "version": "19.0.1.6.4",
+    "version": "20.0.1.6.4",
     "category": "Technical",
     "author": "Polimex Dev Team",
     "website": "https://polimex.co",
@@ -16,6 +16,6 @@
     # other (two-independent-functions law).
     "depends": ["mail", "bus"],
     "data": [
-        "security/ir.model.access.csv",
+        "security/ir.access.csv",
     ],
 }
