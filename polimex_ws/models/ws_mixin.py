@@ -78,7 +78,7 @@ WS_AUTH_FAIL_THRESHOLD = 5
 WS_AUTH_FAIL_WINDOW_S = 60
 # The longest key a message may come with. A real one has 4 characters; the
 # refusal is sent on a channel named after the key as it came, and a database
-# notification takes 8000 bytes.
+# notification takes 8000 bytes (`_ws_refuse_impossible_key`).
 WS_CLAIMED_KEY_MAX = 64
 
 # Transaction-scoped dedup of the per-frame secure-hello validation. On a
@@ -123,6 +123,17 @@ def serial_can_be_looked_up(serial):
     those of ASCII."""
     text = str(serial)
     return "\x00" not in text and text.isascii()
+
+
+def key_can_name_a_channel(key):
+    """Whether a key that came from the network may stand in the name of a
+    channel. The name goes to every Odoo process on the database server, of
+    every database and version: one that cannot read it (orjson refuses half of
+    a surrogate pair, the json of Python lets it in) stops handing out
+    notifications for 50 seconds. That is the reader of Odoo 19
+    (`ImDispatch.run`); the one of 20 goes on, and may be on the same server."""
+    text = str(key)
+    return len(text) <= WS_CLAIMED_KEY_MAX and text.isascii()
 
 
 def same_credential(expected, received):
@@ -634,16 +645,6 @@ class PolimexWsMixin(models.AbstractModel):
                 rec.serial,
                 n,
                 int(rec.ws_last_n),
-            )
-            return False
-        if not wire_k.isascii():
-            # No real key holds such letters, and half of a surrogate pair
-            # cannot even be signed.
-            _logger.warning(
-                "WS: hello REJECTED for %s - the key it sent (%s characters) has "
-                "letters no key has; its signature was not checked.",
-                rec.serial,
-                len(wire_k),
             )
             return False
         expected = hmac.new(

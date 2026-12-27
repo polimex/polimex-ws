@@ -1,9 +1,8 @@
 # Odoo 20 - what changed here, and what a module on top has to change
 
 Ported from 19.0.1.6.5. For a device nothing changed: the address, the
-messages, the signatures and the answers are the same, save for a key over 64
-characters, which gets no answer since 19.0.1.6.5 - here also when the device has
-an approved secure key. The texts expected in
+messages, the signatures and the answers are the same, save for a key no device has
+(over 64 characters, or letters outside ASCII), which gets no answer since 19.0.1.6.6. The texts expected in
 `tests/test_wire_subscribe.py` were recorded on 19.
 
 ## Changed in this module
@@ -48,22 +47,15 @@ an approved secure key. The texts expected in
   and, over a real connection, `tests/test_wire_contract.py`). Run it after a change
   of `ws_mixin.py` or `ws_proto4.py`. `polimex_iot_base` uses
   `serial_can_be_looked_up` from here: the two are updated together.
+- Never let a test send a real notification to a channel with half of a surrogate pair
+  in its name (`\ud800`): the notifications of every database on the PostgreSQL server
+  go through one channel, and the processes of Odoo 19 that read it with orjson stop theirs
+  for 50 seconds. Patch `_sendone`, as `polimex_iot_base/tests/test_ws_bad_credentials.py`.
 - An error that leaves a handler does not close the connection in 20: the message is
   rolled back, stays without an answer, and an error with its traceback is in the log.
 
 ## Not in 19 yet
 
-Lines of `origin/19.0` at 44558b6.
-
-- The length of the key is checked only in `models/ws_mixin.py:378`, after
-  `models/ws_proto4.py:189` has answered a device with an approved secure key: a long
-  key reaches the channel name and the log. Here `ws_proto4._ws_dispatch` checks it
-  first for both protocols; the refusal names the device, once per window, and counts
-  as a failed attempt.
-- `models/ws_proto4.py:192` drops a serial number with a zero byte only; one with half
-  a surrogate pair is an error in the log for every message.
-- `migration_utils.py:120` writes both keys in the log when two records of one serial
-  number hold different ones.
-- `models/ws_mixin.py:605` reads the counter a second time (also in line 524).
-- The module has no test of its own that the counter holds numbers above 2147483647
-  (`tests/test_counter_and_keys.py` here).
+Nothing of the messages and the keys: 19.0.1.6.6 (0880ab2) has it all. Only a test is
+here alone: the counter holds numbers above 2147483647
+(`tests/test_counter_and_keys.py`).

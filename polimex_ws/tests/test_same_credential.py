@@ -9,6 +9,8 @@ answered nor counted, with a traceback in the log for each."""
 from odoo.tests import BaseCase, tagged
 
 from odoo.addons.polimex_ws.models.ws_mixin import (
+    WS_CLAIMED_KEY_MAX,
+    key_can_name_a_channel,
     same_credential,
     serial_can_be_looked_up,
 )
@@ -50,3 +52,12 @@ class TestSameCredential(BaseCase):
         ):
             with self.subTest(serial=serial):
                 self.assertEqual(serial_can_be_looked_up(serial), usable)
+
+    def test_a_key_that_can_name_a_channel(self):
+        longest = "7" * WS_CLAIMED_KEY_MAX
+        for key in ("9F3A", "0000", longest, 1234, None):
+            with self.subTest(key):
+                self.assertTrue(key_can_name_a_channel(key))
+        for key in ("\u00e9", "9F3\ud800", longest + "7"):
+            with self.subTest(ascii(key)):
+                self.assertFalse(key_can_name_a_channel(key))

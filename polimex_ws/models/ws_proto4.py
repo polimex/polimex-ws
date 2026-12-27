@@ -33,8 +33,8 @@ from ..lib import proto4
 from .ws_mixin import (
     HELLO_ACK,
     SYNC,
-    WS_CLAIMED_KEY_MAX,
     WS_PROTO_4,
+    key_can_name_a_channel,
     serial_can_be_looked_up,
 )
 
@@ -197,7 +197,7 @@ class PolimexWsMixin(models.AbstractModel):
         if not serial_can_be_looked_up(data.get("s")):
             _logger.debug("WS: a serial number with letters no device has")
             return None
-        if self._ws_refuse_long_key(data):
+        if self._ws_refuse_impossible_key(data):
             return None
         if is_proto4(data):
             return self._ws_dispatch_proto4(data)
@@ -219,19 +219,21 @@ class PolimexWsMixin(models.AbstractModel):
         return super()._ws_dispatch(data)
 
     @api.model
-    def _ws_refuse_long_key(self, data):
-        """True for a message whose key is longer than a channel can take. Asked
-        here, before either protocol: every refusal further on may be sent to a
-        channel named after that key. Counted as any other wrong key."""
-        length = len(str(data.get("k")))
-        if length <= WS_CLAIMED_KEY_MAX:
+    def _ws_refuse_impossible_key(self, data):
+        """True for a message with a key no device has, which cannot stand in
+        the name of a channel. Asked here, before either protocol: every refusal
+        further on may be sent to a channel named after that key. Not answered,
+        but counted as any other wrong key."""
+        key = data.get("k")
+        if key_can_name_a_channel(key):
             return False
         device = self._ws_find_device(data.get("s"))
         if device:
             device._ws_warn_refused(
-                "WS: message of %s refused - the key it came with has %s characters",
+                "WS: message of %s refused - no key is like the one it came with "
+                "(%s characters)",
                 device.sudo().serial,
-                length,
+                len(str(key)),
             )
         self._ws_auth_failed(device, data.get("t"))
         return True
