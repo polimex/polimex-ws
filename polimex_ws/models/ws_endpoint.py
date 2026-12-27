@@ -358,7 +358,10 @@ class PolimexWsEndpoint(models.Model):
     # Anti-replay watermark for the secure hello: the highest `n`
     # (boot_count*65536 + seq) this device has proven; a hello with
     # n <= ws_last_n is a replay and is refused.
-    ws_last_n = fields.Integer(
+    # Whole numbers kept as a Float: an Integer column ends at 2^31, which a
+    # device passes at its 32768th restart; a double is exact up to 2^53 and
+    # the largest n is 2^48.
+    ws_last_n = fields.Float(
         string="Last Proven Connection Number",
         copy=False,
         default=0,

@@ -137,12 +137,9 @@ def _get_or_create_endpoint(cr, serial, vals):
     incoming_key = vals.get("key")
     if incoming_key and ep_key and incoming_key != ep_key:
         _logger.warning(
-            "polimex_ws migration: serial %s has divergent keys across hosts "
-            "(endpoint=%r, host=%r); keeping the first (endpoint) value. Review "
-            "and re-key if needed.",
+            "polimex_ws migration: serial %s has divergent keys across hosts; "
+            "keeping the first (endpoint) value. Review and re-key if needed.",
             serial,
-            ep_key,
-            incoming_key,
         )
     # Fill only columns the endpoint still has NULL (first-writer wins otherwise).
     fill = {c: v for c, v in vals.items() if v is not None}

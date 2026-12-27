@@ -2,13 +2,18 @@
 from odoo.modules.module import load_script
 from odoo.tests import TransactionCase, tagged
 from odoo.tools.misc import file_path
+from odoo.tools.sql import create_index, index_exists, make_index_name
 
 
 def run_pre_migrate(cr, module, version):
     """The script Odoo runs before it updates ``module`` to ``version``."""
+    _run_migrate(cr, module, version, "pre")
+
+
+def _run_migrate(cr, module, version, stage):
     script = load_script(
-        file_path("%s/migrations/%s/pre-migrate.py" % (module, version)),
-        "odoo.upgrade.%s.%s.pre-migrate" % (module, version),
+        file_path("%s/migrations/%s/%s-migrate.py" % (module, version, stage)),
+        "odoo.upgrade.%s.%s.%s-migrate" % (module, version, stage),
     )
     script.migrate(cr, "19.0.0.0.0")
 
@@ -40,6 +45,19 @@ class RightsOf19Case(TransactionCase):
         self.assertFalse(old.exists())
         self.assertEqual(kept.exists(), kept)
         self.assertTrue(all(other.exists() for other in others))
+
+    def _assert_old_indexes_go(self, module, version, table, columns):
+        """The indexes the core made for ``columns``, by the names it gives
+        them, are gone after the update, and it can run twice."""
+        cr = self.env.cr
+        names = [make_index_name(table, column) for column in columns]
+        for name, column in zip(names, columns, strict=True):
+            create_index(cr, name, table, ['"%s"' % column])
+            self.assertTrue(index_exists(cr, name), "precondition: " + name)
+        for _update in range(2):
+            _run_migrate(cr, module, version, "post")
+            for name in names:
+                self.assertFalse(index_exists(cr, name), name)
 
 
 @tagged("post_install", "-at_install", "polimex_ws")

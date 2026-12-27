@@ -30,7 +30,13 @@ from odoo.exceptions import ConcurrencyError, UserError
 from odoo.addons.bus.websocket import wsrequest
 
 from ..lib import proto4
-from .ws_mixin import HELLO_ACK, SYNC, WS_PROTO_4
+from .ws_mixin import (
+    HELLO_ACK,
+    SYNC,
+    WS_CLAIMED_KEY_MAX,
+    WS_PROTO_4,
+    serial_can_be_looked_up,
+)
 
 _logger = logging.getLogger(__name__)
 
@@ -188,9 +194,10 @@ class PolimexWsMixin(models.AbstractModel):
     def _ws_dispatch(self, data):
         if not isinstance(data, dict):
             return None
-        if "\x00" in str(data.get("s")):
-            # PostgreSQL cannot even look for it.
-            _logger.debug("WS: a serial number with a zero character")
+        if not serial_can_be_looked_up(data.get("s")):
+            _logger.debug("WS: a serial number with letters no device has")
+            return None
+        if self._ws_refuse_long_key(data):
             return None
         if is_proto4(data):
             return self._ws_dispatch_proto4(data)
@@ -210,6 +217,24 @@ class PolimexWsMixin(models.AbstractModel):
                 self._ws_nack_hello(data["s"], data["k"], device)
             return None
         return super()._ws_dispatch(data)
+
+    @api.model
+    def _ws_refuse_long_key(self, data):
+        """True for a message whose key is longer than a channel can take. Asked
+        here, before either protocol: every refusal further on may be sent to a
+        channel named after that key. Counted as any other wrong key."""
+        length = len(str(data.get("k")))
+        if length <= WS_CLAIMED_KEY_MAX:
+            return False
+        device = self._ws_find_device(data.get("s"))
+        if device:
+            device._ws_warn_refused(
+                "WS: message of %s refused - the key it came with has %s characters",
+                device.sudo().serial,
+                length,
+            )
+        self._ws_auth_failed(device, data.get("t"))
+        return True
 
     @api.model
     def _ws_find_device(self, serial):
@@ -320,11 +345,14 @@ class PolimexWsMixin(models.AbstractModel):
             # Its record was deleted: what was approved then is over.
             identity._forget()
         identity._offer(secret)
+        # The database keeps neither a zero character nor half of a surrogate
+        # pair, both valid in JSON; no version has letters outside ASCII.
+        hw_version = str(data.get("hw") or "").encode("ascii", "ignore").decode()
         identity.write(
             {
                 "last_heard": fields.Datetime.now(),
                 "address": address,
-                "hw_version": str(data.get("hw") or "").replace("\x00", "")[:6],
+                "hw_version": hw_version.replace("\x00", "")[:6],
             }
         )
         return WAITS_FOR_PERSON
