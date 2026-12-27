@@ -7,7 +7,12 @@ outside the place that keeps a bad message from closing the connection."""
 
 from odoo.tests import BaseCase, tagged
 
-from odoo.addons.polimex_ws.models.ws_mixin import same_credential
+from odoo.addons.polimex_ws.models.ws_mixin import (
+    WS_CLAIMED_KEY_MAX,
+    key_can_name_a_channel,
+    same_credential,
+    serial_can_be_looked_up,
+)
 
 
 @tagged("post_install", "-at_install", "polimex_ws")
@@ -34,3 +39,20 @@ class TestSameCredential(BaseCase):
         ):
             with self.subTest(stored=stored, received=received):
                 self.assertFalse(same_credential(stored, received))
+
+    def test_a_key_that_can_name_a_channel(self):
+        longest = "7" * WS_CLAIMED_KEY_MAX
+        for key in ("9F3A", "0000", longest, 1234, None):
+            with self.subTest(key):
+                self.assertTrue(key_can_name_a_channel(key))
+        for key in ("\u00e9", "9F3\ud800", longest + "7"):
+            with self.subTest(key):
+                self.assertFalse(key_can_name_a_channel(key))
+
+    def test_a_serial_number_the_database_can_look_for(self):
+        for serial in ("464999", 464999, None):
+            with self.subTest(serial):
+                self.assertTrue(serial_can_be_looked_up(serial))
+        for serial in ("\u00e9", "\ud800", "1\x00"):
+            with self.subTest(serial):
+                self.assertFalse(serial_can_be_looked_up(serial))

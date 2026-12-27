@@ -78,7 +78,7 @@ WS_AUTH_FAIL_THRESHOLD = 5
 WS_AUTH_FAIL_WINDOW_S = 60
 # The longest key a message may come with. A real one has 4 characters; the
 # refusal is sent on a channel named after the key as it came, and a database
-# notification takes 8000 bytes.
+# notification takes 8000 bytes (`_ws_refuse_impossible_key`).
 WS_CLAIMED_KEY_MAX = 64
 
 # Transaction-scoped dedup of the per-frame secure-hello validation. On a
@@ -114,6 +114,25 @@ TN_OPEN = "hr_rfid.tn_open"
 TN_TX = "hr_rfid.tn_tx"
 TN_CLOSE = "hr_rfid.tn_close"
 TN_ACK = "hr_rfid.tn_ack"
+
+
+def serial_can_be_looked_up(serial):
+    """Whether the database can be asked about a serial number that came from
+    the network. It fails on a zero character and on half of a surrogate pair
+    (both valid in JSON), and no device has a number with other letters than
+    those of ASCII."""
+    text = str(serial)
+    return "\x00" not in text and text.isascii()
+
+
+def key_can_name_a_channel(key):
+    """Whether a key that came from the network may stand in the name of a
+    channel. The name goes to every Odoo process on the database server, of
+    every database: one that cannot read it (orjson refuses half of a surrogate
+    pair, the reader of a server without orjson lets it in) stops handing out
+    notifications for 50 seconds (`ImDispatch.run` in bus)."""
+    text = str(key)
+    return len(text) <= WS_CLAIMED_KEY_MAX and text.isascii()
 
 
 def same_credential(expected, received):
@@ -375,12 +394,6 @@ class PolimexWsMixin(models.AbstractModel):
             # The names only: the frame may hold the key of the device.
             _logger.debug("WS: malformed frame (missing s/k/t): %s", list(data))
             return
-        if len(str(k)) > WS_CLAIMED_KEY_MAX:
-            _logger.warning(
-                "WS: message REFUSED - the key it came with has %s characters.",
-                len(str(k)),
-            )
-            return
         device = (
             self.sudo()
             .with_context(active_test=False)
@@ -601,9 +614,7 @@ class PolimexWsMixin(models.AbstractModel):
         # chasing "the WS closes before hello" for hours while the real cause was
         # an anti-replay reject; the firmware only ever sees a generic
         # "hello_ack auth-fail", so Odoo MUST name the true reason.
-        try:
-            n = int(data.get("n"))
-        except (TypeError, ValueError, OverflowError):
+        if frame_id is None:
             _logger.warning(
                 "WS: hello REJECTED for %s - malformed counter %r "
                 "(expected an integer 'n').",
@@ -611,6 +622,7 @@ class PolimexWsMixin(models.AbstractModel):
                 data.get("n"),
             )
             return False
+        n = frame_id[1]
         if n <= rec.ws_last_n:
             _logger.warning(
                 "WS: hello REJECTED for %s - ANTI-REPLAY: n=%s <= last_seen_n=%s. "
@@ -622,16 +634,6 @@ class PolimexWsMixin(models.AbstractModel):
                 rec.serial,
                 n,
                 int(rec.ws_last_n),
-            )
-            return False
-        if not wire_k.isascii():
-            # No real key holds such letters, and half of a surrogate pair
-            # cannot even be signed.
-            _logger.warning(
-                "WS: hello REJECTED for %s - the key it sent (%s characters) has "
-                "letters no key has; its signature was not checked.",
-                rec.serial,
-                len(wire_k),
             )
             return False
         expected = hmac.new(
