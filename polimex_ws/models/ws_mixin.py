@@ -76,6 +76,10 @@ WS_RL = {"rate": 5, "burst": 8}
 # window, ONE operator notification is raised.
 WS_AUTH_FAIL_THRESHOLD = 5
 WS_AUTH_FAIL_WINDOW_S = 60
+# The longest key a message may come with. A real one has 4 characters; the
+# refusal is sent on a channel named after the key as it came, and a database
+# notification takes 8000 bytes.
+WS_CLAIMED_KEY_MAX = 64
 
 # Transaction-scoped dedup of the per-frame secure-hello validation. On a
 # co-installed system (AC + IoT) BOTH ir.websocket ingress overrides claim the
@@ -110,6 +114,22 @@ TN_OPEN = "hr_rfid.tn_open"
 TN_TX = "hr_rfid.tn_tx"
 TN_CLOSE = "hr_rfid.tn_close"
 TN_ACK = "hr_rfid.tn_ack"
+
+
+def same_credential(expected, received):
+    """Whether a key or a hexadecimal signature that came from the network is
+    ``expected``, in letters of either case; compared in constant time.
+
+    Never raises for what was received: `consteq` refuses to work on letters
+    outside ASCII, and the frame is checked outside the place that keeps a bad
+    message from closing the socket (`_ws_run_handler`). Such a text is no
+    credential of ours - asked before the case is changed, because the upper
+    case of some of those letters is a plain one."""
+    return (
+        expected.isascii()
+        and received.isascii()
+        and consteq(expected.upper(), received.upper())
+    )
 
 
 class PolimexWsMixin(models.AbstractModel):
@@ -242,8 +262,8 @@ class PolimexWsMixin(models.AbstractModel):
         # Serial assigned/changed after create (e.g. discovery fills it in on a
         # placeholder record): dedup onto the shared endpoint for that serial.
         # Rare (serial is readonly + the real flows create WITH a serial), so
-        # this only repoints; an orphaned serial-less placeholder endpoint is
-        # harmless and swept by the endpoint autovacuum.
+        # this only repoints; the orphaned serial-less placeholder endpoint
+        # stays behind, harmless: nothing deletes it.
         if "endpoint_id" in self._fields and vals.get("serial"):
             Endpoint = self.env["polimex.ws.endpoint"].sudo()
             for rec in self:
@@ -352,7 +372,14 @@ class PolimexWsMixin(models.AbstractModel):
             return
         serial, k, mtype = data.get("s"), data.get("k"), data.get("t")
         if not (serial and k and isinstance(mtype, str)):
-            _logger.debug("WS: malformed frame (missing s/k/t): %r", data)
+            # The names only: the frame may hold the key of the device.
+            _logger.debug("WS: malformed frame (missing s/k/t): %s", list(data))
+            return
+        if len(str(k)) > WS_CLAIMED_KEY_MAX:
+            _logger.warning(
+                "WS: message REFUSED - the key it came with has %s characters.",
+                len(str(k)),
+            )
             return
         device = (
             self.sudo()
@@ -364,7 +391,7 @@ class PolimexWsMixin(models.AbstractModel):
         # device (never-contacted or re-keyed) - a TOFU candidate whose key is
         # adopted inside _ws_check_hello, but ONLY after the firmware HMAC over
         # s|k|n verifies (so a network peer cannot seed a key without FW_SECRET).
-        key_ok = device and device.key and consteq(device.key.upper(), str(k).upper())
+        key_ok = device and device.key and same_credential(device.key, str(k))
         tofu_hello = bool(mtype == "hello" and device and not device.key)
         # G1 heal: a device whose STORED key is the insecure '0000' placeholder
         # may send a hello even with a DIFFERENT key - the secure hello then
@@ -495,7 +522,7 @@ class PolimexWsMixin(models.AbstractModel):
         endpoint_id = rec.endpoint_id.id if "endpoint_id" in rec._fields else rec.id
         try:
             n = int(data.get("n"))
-        except (TypeError, ValueError):
+        except (TypeError, ValueError, OverflowError):
             return None
         return (endpoint_id, n, str(data.get("auth") or "").lower())
 
@@ -548,7 +575,7 @@ class PolimexWsMixin(models.AbstractModel):
             # must NOT proceed without the HMAC (a 0000 device is reachable via
             # heal_hello even with a different key, so bool(rec.key) alone would
             # wrongly accept an unproven re-key).
-            return bool(rec.key) and consteq(str(rec.key).upper(), wire_k.upper())
+            return bool(rec.key) and same_credential(str(rec.key), wire_k)
         frame_id = self._ws_hello_frame_id(data)
         if frame_id and frame_id in self.env.cr.precommit.data.get(
             WS_HELLO_VALIDATED_KEY, ()
@@ -576,7 +603,7 @@ class PolimexWsMixin(models.AbstractModel):
         # "hello_ack auth-fail", so Odoo MUST name the true reason.
         try:
             n = int(data.get("n"))
-        except (TypeError, ValueError):
+        except (TypeError, ValueError, OverflowError):
             _logger.warning(
                 "WS: hello REJECTED for %s - malformed counter %r "
                 "(expected an integer 'n').",
@@ -594,23 +621,40 @@ class PolimexWsMixin(models.AbstractModel):
                 "device's n).",
                 rec.serial,
                 n,
-                rec.ws_last_n,
+                int(rec.ws_last_n),
+            )
+            return False
+        if not wire_k.isascii():
+            # No real key holds such letters, and half of a surrogate pair
+            # cannot even be signed.
+            _logger.warning(
+                "WS: hello REJECTED for %s - the key it sent (%s characters) has "
+                "letters no key has; its signature was not checked.",
+                rec.serial,
+                len(wire_k),
             )
             return False
         expected = hmac.new(
-            secret.encode(), ("%s|%s|%s" % (wire_s, wire_k, n)).encode(), hashlib.sha256
+            secret.encode(),
+            ("%s|%s|%s" % (wire_s, wire_k, n)).encode(),
+            hashlib.sha256,
         ).hexdigest()
         auth = data.get("auth")
-        if not (auth and hmac.compare_digest(expected, str(auth).lower())):
+        if not (auth and same_credential(expected, str(auth))):
+            # `k` is a credential: told apart from the stored one, never named.
             _logger.warning(
                 "WS: hello REJECTED for %s - AUTH MISMATCH (HMAC over s|k|n did "
                 "not verify). Almost always the firmware's ODOO_WS_FW_SECRET "
                 "differs from Odoo's (%s), OR the 'k' term differs from the "
-                "stored key. s=%s k=%s n=%s. NOT a dropped/missing hello.",
+                "stored key. s=%s k=(%s characters, %s) n=%s. NOT a "
+                "dropped/missing hello.",
                 rec.serial,
                 WS_FW_SECRET_PARAM,
                 wire_s,
-                wire_k,
+                len(wire_k),
+                "the stored key"
+                if rec.key and same_credential(str(rec.key), wire_k)
+                else "not the stored key",
                 n,
             )
             return False
