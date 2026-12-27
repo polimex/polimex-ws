@@ -41,6 +41,8 @@ def free_old_rights(cr, module):
         DELETE FROM ir_model_data
               WHERE module = %s
                 AND model IN ('ir.model.access', 'ir.rule')
+                -- OpenUpgrade tells the module's rights from custom ones by these
+                AND name !~ '_(ir_rule|ir_model_access)$'
         """,
         [module],
     )
