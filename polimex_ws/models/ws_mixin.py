@@ -31,6 +31,8 @@ from odoo.exceptions import AccessError, ConcurrencyError
 from odoo.service.model import PG_CONCURRENCY_EXCEPTIONS_TO_RETRY
 from odoo.tools import consteq
 
+from ..lib import proto4
+
 _logger = logging.getLogger(__name__)
 
 # ---------------------------------------------------------------------------
@@ -481,6 +483,14 @@ class PolimexWsMixin(models.AbstractModel):
         if handler is None:
             _logger.debug("WS: unknown message type %r from %s", mtype, self.serial)
             return False
+        self._ws_shielded(handler, data, "Real-time message could not be processed")
+        return True
+
+    def _ws_shielded(self, work, data, failure):
+        """What ``work(data)`` brings back; None when it fails, and then nothing
+        it did stays and the device has the note ``failure``."""
+        self.ensure_one()
+        mtype = data.get("t")
         # Isolate the transport from malformed device input. A parse error in a
         # handler must NOT escape to the bus frame loop: there it would close the
         # socket with 1011 SERVER_ERROR and log a full traceback, letting a
@@ -494,7 +504,7 @@ class PolimexWsMixin(models.AbstractModel):
         self.env.cr.flush()
         try:
             with self.env.cr.savepoint():
-                handler(data)
+                return work(data)
         except (*PG_CONCURRENCY_EXCEPTIONS_TO_RETRY, ConcurrencyError):
             # Not the device's doing: another transaction wrote the same row
             # at the same moment (the module's HTTP heartbeat stamps the row
@@ -505,15 +515,10 @@ class PolimexWsMixin(models.AbstractModel):
             raise
         except Exception:
             _logger.warning(
-                "WS: handler %r from device %s failed to process",
-                mtype,
-                self.serial,
-                exc_info=True,
+                "WS: %r from device %s: %s", mtype, self.serial, failure, exc_info=True
             )
-            self._ws_report_sys_ev(
-                self, "Real-time message could not be processed", {"t": mtype}
-            )
-        return True
+            self._ws_report_sys_ev(self, failure, {"t": mtype})
+        return None
 
     def _ws_fw_secret(self):
         """The build-wide FW_SECRET (canonical param, then legacy fallbacks)."""
@@ -805,10 +810,16 @@ class PolimexWsMixin(models.AbstractModel):
         rec = self.sudo()
         self._ws_record_hello(data)
         rec._ws_after_hello()
-        self._ws_send(HELLO_ACK, self._ws_hello_ack(WS_PROTO_VERSION))
+        self._ws_send(HELLO_ACK, self._ws_hello_ack(WS_PROTO_VERSION, data))
 
-    def _ws_hello_ack(self, proto):
-        """The settings a device gets when its hello is accepted."""
+    def _ws_hello_ack(self, proto, data):
+        """The settings a device gets when its hello ``data`` is accepted."""
+        rec = self.sudo()
+        # Read apart: in version 4 the answer is made outside the savepoint of
+        # the handler, and a device without an answer cannot work at all.
+        by_hello = rec._ws_shielded(
+            rec._ws_checked_ack_from, data, "Connected without its additional settings"
+        )
         return {
             "ok": True,
             "proto": proto,
@@ -817,8 +828,17 @@ class PolimexWsMixin(models.AbstractModel):
             "ack_timeout": WS_ACK_TIMEOUT_S,
             "rl": dict(WS_RL),
             "err": None,
-            **self.sudo()._ws_hello_ack_extra(),
+            **rec._ws_hello_ack_extra(),
+            **(by_hello or {}),
         }
+
+    def _ws_checked_ack_from(self, data):
+        """The keys of the branch, known to be such that version 4 can sign
+        them: one taken from the hello may be a fraction, and the signing comes
+        too late to leave it out."""
+        added = dict(self._ws_hello_ack_from(data) or {})
+        proto4.canonical(added)
+        return added
 
     def _ws_record_hello(self, data):
         """Keep what the device says about itself."""
@@ -869,6 +889,13 @@ class PolimexWsMixin(models.AbstractModel):
 
     def _ws_hello_ack_extra(self):
         """Branch-specific extra keys for the hello_ack settings block."""
+        return {}
+
+    def _ws_hello_ack_from(self, data):
+        """Extra keys of the hello_ack that depend on what the hello ``data``
+        says, e.g. a setting for the devices that named it in ``cap``. Only
+        reads: in version 4 the hello is not recorded yet at this point. When it
+        fails, the device gets the answer without these keys."""
         return {}
 
     def _ws_on_hb_extra(self, data):

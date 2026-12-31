@@ -275,7 +275,7 @@ class PolimexWsMixin(models.AbstractModel):
             if mtype == "hello":
                 # Before the handler and outside its savepoint: whatever goes
                 # wrong there, the device has its answer and can work.
-                device._ws_accept_hello()
+                device._ws_accept_hello(data)
             device._ws_run_handler(data)
             # A handler that fails is rolled back, and the rollback empties the
             # cursor's cache: without its verdict the other branch would check
@@ -546,13 +546,13 @@ class PolimexWsMixin(models.AbstractModel):
     # ------------------------------------------------------------------
     # Answer to a hello
     # ------------------------------------------------------------------
-    def _ws_accept_hello(self):
+    def _ws_accept_hello(self, data):
         """The answer goes out FIRST: until the device has it, it has no key
         and cannot check anything the branch sends after it."""
         self._ws_send(
             HELLO_ACK,
             {
-                **self._ws_hello_ack(WS_PROTO_4),
+                **self._ws_hello_ack(WS_PROTO_4, data),
                 "snonce": self._ws_identity().server_nonce,
             },
         )
