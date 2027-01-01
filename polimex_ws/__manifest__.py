@@ -4,7 +4,7 @@
     "summary": "The real-time connection of Polimex devices to Odoo: a key of "
     "its own for each device, approved by a person, and signed messages. Shared "
     "by Access Control and IoT.",
-    "version": "19.0.1.9.0",
+    "version": "19.0.1.9.1",
     "category": "Technical",
     "author": "Polimex Dev Team",
     "website": "https://polimex.co",

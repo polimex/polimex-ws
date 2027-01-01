@@ -7,7 +7,7 @@ msgstr ""
 "Project-Id-Version: Odoo Server 19.0\n"
 "Report-Msgid-Bugs-To: \n"
 "POT-Creation-Date: 2026-12-14 09:54+0000\n"
-"PO-Revision-Date: 2027-01-01 13:03\n"
+"PO-Revision-Date: 2027-01-01 13:49\n"
 "Last-Translator: \n"
 "Language-Team: \n"
 "Language: bg\n"
@@ -720,13 +720,15 @@ msgstr ""
 #. odoo-python
 #: code:addons/polimex_ws/models/ws_mixin.py:0
 msgid ""
-"The device restarted by itself or went back to its previous firmware. This "
-"is written on its record, but something that depends on it was not done. "
-"Tell the administrator of the server: the reason is in its log."
+"The device restarted by itself, because it had stopped asking its "
+"controllers. When it did is written on its record, but something that "
+"depends on it was not done. Tell the administrator of the server: the reason"
+" is in its log."
 msgstr ""
-"Устройството се е рестартирало сам или се е върнало към предишния си "
-"фърмуер. Това е записано в неговия запис, но нещо, което зависи от него, не "
-"е извършено. Уведомете администратора на сървъра: причината е в неговия лог."
+"Устройството се е рестартирало само, защото е спряло да запитва своите "
+"контролери. Кога го е направило, е записано в неговия запис, но нещо, което "
+"зависи от това, не е било извършено. Уведомете администратора на сървъра: "
+"причината е в неговия лог."
 
 #. module: polimex_ws
 #. odoo-python
@@ -751,6 +753,19 @@ msgstr ""
 #: model:ir.model.fields,help:polimex_ws.field_polimex_ws_identity__endpoint_id
 msgid "The device this key belongs to, by its serial number."
 msgstr "Устройството, на което принадлежи този ключ, по неговия сериен номер."
+
+#. module: polimex_ws
+#. odoo-python
+#: code:addons/polimex_ws/models/ws_mixin.py:0
+msgid ""
+"The device went back to its previous firmware by itself. When it did is "
+"written on its record, but something that depends on it was not done. Tell "
+"the administrator of the server: the reason is in its log."
+msgstr ""
+"Устройството се е върнало само към предишния си фърмуер. Кога го е "
+"направило, е записано в неговия запис, но нещо, което зависи от това, не е "
+"било извършено. Уведомете администратора на сървъра: причината е в неговия "
+"лог."
 
 #. module: polimex_ws
 #. odoo-python

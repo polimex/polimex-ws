@@ -418,16 +418,26 @@ class PolimexWsMixin(models.AbstractModel):
                 host._ws_shielded(
                     lambda _data, host=host: host._ws_on_health_event(event),
                     {"t": "health"},
-                    self._ws_text_event_not_passed_on,
+                    self._ws_text_rollback_not_passed_on
+                    if "ws_rollback_at" in event
+                    else self._ws_text_restart_not_passed_on,
                 )
 
     @staticmethod
-    def _ws_text_event_not_passed_on(env):
+    def _ws_text_restart_not_passed_on(env):
         return env._(
-            "The device restarted by itself or went back to its previous firmware. "
-            "This is written on its record, but something that depends on it was "
-            "not done. Tell the administrator of the server: the reason is in its "
-            "log."
+            "The device restarted by itself, because it had stopped asking its "
+            "controllers. When it did is written on its record, but something that "
+            "depends on it was not done. Tell the administrator of the server: the "
+            "reason is in its log."
+        )
+
+    @staticmethod
+    def _ws_text_rollback_not_passed_on(env):
+        return env._(
+            "The device went back to its previous firmware by itself. When it did is "
+            "written on its record, but something that depends on it was not done. "
+            "Tell the administrator of the server: the reason is in its log."
         )
 
     def _ws_on_health_event(self, event):
