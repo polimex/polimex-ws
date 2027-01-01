@@ -873,7 +873,7 @@
         "dev": 14,
         "transport": "tcp",
         "net": {
-          "host": "192.0.2.77",
+          "host": "10.0.0.77",
           "port": 9100
         },
         "framing": {
@@ -884,8 +884,8 @@
         "idle_close_s": 120,
         "m": 18
       },
-      "canonical": "{\"dev\":14,\"framing\":{\"interbyte_ms\":50,\"label\":\"network device\"},\"idle_close_s\":120,\"lossy\":false,\"m\":18,\"net\":{\"host\":\"192.0.2.77\",\"port\":9100},\"sid\":33,\"t\":\"hr_rfid.tn_open\",\"transport\":\"tcp\"}",
-      "sig": "1c886e29c60bec6c"
+      "canonical": "{\"dev\":14,\"framing\":{\"interbyte_ms\":50,\"label\":\"network device\"},\"idle_close_s\":120,\"lossy\":false,\"m\":18,\"net\":{\"host\":\"10.0.0.77\",\"port\":9100},\"sid\":33,\"t\":\"hr_rfid.tn_open\",\"transport\":\"tcp\"}",
+      "sig": "07a69b8eb19112f8"
     },
     {
       "name": "tunnel close from the server",
@@ -897,6 +897,100 @@
       },
       "canonical": "{\"m\":19,\"reason\":\"done\",\"sid\":31,\"t\":\"hr_rfid.tn_close\"}",
       "sig": "fb17fb41f815b223"
+    },
+    {
+      "name": "a command for a controller",
+      "data": {
+        "t": "hr_rfid.cmd",
+        "cid": 9812,
+        "cmd": {
+          "id": 2,
+          "c": "DB",
+          "d": "400300"
+        },
+        "ts": "2026-12-31 15:00:00",
+        "m": 20
+      },
+      "canonical": "{\"cid\":9812,\"cmd\":{\"c\":\"DB\",\"d\":\"400300\",\"id\":2},\"m\":20,\"t\":\"hr_rfid.cmd\",\"ts\":\"2026-12-31 15:00:00\"}",
+      "sig": "ed067bfe570f970b"
+    },
+    {
+      "name": "events taken: a new one, a repeated one, one to keep; a command with them",
+      "data": {
+        "t": "hr_rfid.ev_ack",
+        "bid": 774,
+        "res": [
+          {
+            "i": 0,
+            "ok": true,
+            "dup": false
+          },
+          {
+            "i": 1,
+            "ok": true,
+            "dup": true
+          },
+          {
+            "i": 2,
+            "ok": false,
+            "dup": false
+          }
+        ],
+        "cmd": {
+          "cid": 9813,
+          "cmd": {
+            "id": 2,
+            "c": "DB",
+            "d": "400300"
+          }
+        },
+        "m": 21
+      },
+      "canonical": "{\"bid\":774,\"cmd\":{\"cid\":9813,\"cmd\":{\"c\":\"DB\",\"d\":\"400300\",\"id\":2}},\"m\":21,\"res\":[{\"dup\":false,\"i\":0,\"ok\":true},{\"dup\":true,\"i\":1,\"ok\":true},{\"dup\":false,\"i\":2,\"ok\":false}],\"t\":\"hr_rfid.ev_ack\"}",
+      "sig": "a3c7b568103746e3"
+    },
+    {
+      "name": "tunnel frames taken",
+      "data": {
+        "t": "hr_rfid.tn_ack",
+        "sid": 31,
+        "ack_seq": 3,
+        "m": 22
+      },
+      "canonical": "{\"ack_seq\":3,\"m\":22,\"sid\":31,\"t\":\"hr_rfid.tn_ack\"}",
+      "sig": "904877b209e6d3de"
+    },
+    {
+      "name": "permission for a browser in the local network",
+      "data": {
+        "t": "hr_rfid.local_grant",
+        "token": "4f1c2a9d77b3e0564f1c2a9d77b3e056",
+        "ttl_s": 3600,
+        "scope": "iot",
+        "issued_at": "2026-12-31 15:00:00",
+        "m": 23
+      },
+      "canonical": "{\"issued_at\":\"2026-12-31 15:00:00\",\"m\":23,\"scope\":\"iot\",\"t\":\"hr_rfid.local_grant\",\"token\":\"4f1c2a9d77b3e0564f1c2a9d77b3e056\",\"ttl_s\":3600}",
+      "sig": "8930a23274e43c54"
+    },
+    {
+      "name": "introduce yourself again",
+      "data": {
+        "t": "hr_rfid.sync",
+        "m": 24
+      },
+      "canonical": "{\"m\":24,\"t\":\"hr_rfid.sync\"}",
+      "sig": "beab054c00d6de0b"
+    },
+    {
+      "name": "leave the channel",
+      "data": {
+        "t": "hr_rfid.bye",
+        "reason": "disabled",
+        "m": 25
+      },
+      "canonical": "{\"m\":25,\"reason\":\"disabled\",\"t\":\"hr_rfid.bye\"}",
+      "sig": "a1225b6921da4b9e"
     }
   ]
 }
