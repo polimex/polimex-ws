@@ -84,7 +84,7 @@ class TestWireSubscribe(DeviceOnTheWire):
     def test_the_recorded_subscribe_of_newer_firmware(self):
         """Four channels in one request; the file is written by the tests of
         the firmware and never edited."""
-        with file_open("polimex_ws/tests/proto4_frames_fw.json") as handle:
+        with file_open("polimex_ws/tests/wire_frames_fw.json") as handle:
             texts = [f["text"] for f in json.load(handle)["frames"] if "text" in f]
         text = next(t for t in texts if '"event_name":"subscribe"' in t)
         channels = json.loads(text)["data"]["channels"]

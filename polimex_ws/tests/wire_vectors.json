@@ -1,0 +1,902 @@
+{
+  "about": "Worked examples of the real-time channel, protocol 1, shared by the Odoo and the firmware tests. Keys are 64 hex characters used as 32 bytes. session_key = HMAC-SHA256(device_secret, session.input). sig = first 16 hex of HMAC-SHA256(session_key, canonical data without sig). Every message to the device carries its type as t inside the signed data; it must equal the type of the bus message. hello_frames are not signed: auth proves them. A frame with another v is refused with err proto and the number this side speaks.",
+  "device_secret": "00112233445566778899aabbccddeeff0123456789abcdeffedcba9876543210",
+  "session_key": "7a3f04726fc054cca2f4d81498ec65252cadf7d7d3f095257e3f4b36db2261fd",
+  "session": {
+    "s": "463636",
+    "nonce": "0123456789abcdef0011223344556677",
+    "snonce": "8899aabbccddeeff0011223344556677",
+    "input": "session|463636|0123456789abcdef0011223344556677|8899aabbccddeeff0011223344556677"
+  },
+  "hello": [
+    {
+      "s": "463636",
+      "nonce": "0123456789abcdef0011223344556677",
+      "auth": "b07a855e6ca16500b36e1e676cb6516e4d730b53ce572802ecf0ed70d3bd5b17",
+      "channel_key": "b30a994871d73d55"
+    },
+    {
+      "s": "463636",
+      "nonce": "ffffffffffffffffffffffffffffffff",
+      "auth": "32c5b484ad5347334a3babfa87d9ff11fbacf2a6f944a853d9c54ba33378c7e8",
+      "channel_key": "89744eed1dc04ead"
+    }
+  ],
+  "hello_frames": [
+    {
+      "name": "the unit offers its key; it carries no health event",
+      "data": {
+        "v": 1,
+        "s": "463636",
+        "k": "9F3A",
+        "t": "hello",
+        "nonce": "0123456789abcdef0011223344556677",
+        "auth": "b07a855e6ca16500b36e1e676cb6516e4d730b53ce572802ecf0ed70d3bd5b17",
+        "enroll": {
+          "secret": "00112233445566778899aabbccddeeff0123456789abcdeffedcba9876543210"
+        },
+        "fw": "2.00",
+        "hw": "100.1",
+        "ctrl": [
+          1,
+          2
+        ],
+        "cap": {
+          "tunnel": 1,
+          "tun_tcp": 0,
+          "ev_batch": 20,
+          "local": 1,
+          "cors": 1,
+          "tun_tcp_max": 3,
+          "io_event": 1,
+          "tun_ports": [
+            0,
+            2
+          ],
+          "screens": [
+            {
+              "n": 1,
+              "text": 220,
+              "opts": 0,
+              "opt": 24,
+              "abc": [
+                "latin",
+                "cyrillic",
+                "greek"
+              ]
+            }
+          ]
+        },
+        "ch": [
+          "hr_rfid",
+          "polimex_iot"
+        ],
+        "health": {
+          "rst": 4,
+          "cnt": 3,
+          "img": "iCON1XX-100.1 v2.0 (g1f8c3f8)",
+          "elf": "0123abcd",
+          "up": 12,
+          "mem": 21800,
+          "blk": 13800
+        }
+      }
+    },
+    {
+      "name": "after a restart because the controllers were not asked",
+      "data": {
+        "v": 1,
+        "s": "463636",
+        "k": "9F3A",
+        "t": "hello",
+        "nonce": "0123456789abcdef0011223344556677",
+        "auth": "b07a855e6ca16500b36e1e676cb6516e4d730b53ce572802ecf0ed70d3bd5b17",
+        "fw": "2.00",
+        "hw": "100.1",
+        "ctrl": [
+          1,
+          2
+        ],
+        "cap": {
+          "tunnel": 1,
+          "tun_tcp": 0,
+          "ev_batch": 20,
+          "local": 1,
+          "cors": 1,
+          "tun_tcp_max": 3,
+          "io_event": 1,
+          "tun_ports": [
+            0,
+            2
+          ],
+          "screens": [
+            {
+              "n": 1,
+              "text": 220,
+              "opts": 0,
+              "opt": 24,
+              "abc": [
+                "latin",
+                "cyrillic",
+                "greek"
+              ]
+            }
+          ]
+        },
+        "ch": [
+          "hr_rfid",
+          "polimex_iot"
+        ],
+        "health": {
+          "rst": 4,
+          "cnt": 3,
+          "img": "iCON1XX-100.1 v2.0 (g1f8c3f8)",
+          "elf": "0123abcd",
+          "up": 12,
+          "mem": 21800,
+          "blk": 13800,
+          "evt": {
+            "c": 1,
+            "a": 12,
+            "s": 180,
+            "n": 1
+          }
+        }
+      }
+    },
+    {
+      "name": "after a return to the previous image",
+      "data": {
+        "v": 1,
+        "s": "463636",
+        "k": "9F3A",
+        "t": "hello",
+        "nonce": "0123456789abcdef0011223344556677",
+        "auth": "b07a855e6ca16500b36e1e676cb6516e4d730b53ce572802ecf0ed70d3bd5b17",
+        "fw": "2.00",
+        "hw": "100.1",
+        "ctrl": [
+          1,
+          2
+        ],
+        "cap": {
+          "tunnel": 1,
+          "tun_tcp": 0,
+          "ev_batch": 20,
+          "local": 1,
+          "cors": 1,
+          "tun_tcp_max": 3,
+          "io_event": 1,
+          "tun_ports": [
+            0,
+            2
+          ],
+          "screens": [
+            {
+              "n": 1,
+              "text": 220,
+              "opts": 0,
+              "opt": 24,
+              "abc": [
+                "latin",
+                "cyrillic",
+                "greek"
+              ]
+            }
+          ]
+        },
+        "ch": [
+          "hr_rfid",
+          "polimex_iot"
+        ],
+        "health": {
+          "rst": 4,
+          "cnt": 3,
+          "img": "iCON1XX-100.1 v2.0 (g1f8c3f8)",
+          "elf": "0123abcd",
+          "up": 12,
+          "mem": 21800,
+          "blk": 13800,
+          "evt": {
+            "c": 2,
+            "a": 12,
+            "fw": "89abcdef"
+          }
+        }
+      }
+    },
+    {
+      "name": "without a password for its settings",
+      "data": {
+        "v": 1,
+        "s": "463636",
+        "k": "9F3A",
+        "t": "hello",
+        "nonce": "0123456789abcdef0011223344556677",
+        "auth": "b07a855e6ca16500b36e1e676cb6516e4d730b53ce572802ecf0ed70d3bd5b17",
+        "fw": "2.00",
+        "hw": "100.1",
+        "ctrl": [
+          1,
+          2
+        ],
+        "cap": {
+          "tunnel": 1,
+          "tun_tcp": 0,
+          "ev_batch": 20,
+          "local": 1,
+          "cors": 1,
+          "tun_tcp_max": 3,
+          "io_event": 1,
+          "tun_ports": [
+            0,
+            2
+          ],
+          "screens": [
+            {
+              "n": 1,
+              "text": 220,
+              "opts": 0,
+              "opt": 24,
+              "abc": [
+                "latin",
+                "cyrillic",
+                "greek"
+              ]
+            }
+          ]
+        },
+        "ch": [
+          "hr_rfid",
+          "polimex_iot"
+        ],
+        "health": {
+          "rst": 4,
+          "cnt": 3,
+          "img": "iCON1XX-100.1 v2.0 (g1f8c3f8)",
+          "elf": "0123abcd",
+          "up": 12,
+          "mem": 21800,
+          "blk": 13800,
+          "no_password": [
+            "admin"
+          ]
+        }
+      }
+    },
+    {
+      "name": "without health",
+      "data": {
+        "v": 1,
+        "s": "463636",
+        "k": "9F3A",
+        "t": "hello",
+        "nonce": "0123456789abcdef0011223344556677",
+        "auth": "b07a855e6ca16500b36e1e676cb6516e4d730b53ce572802ecf0ed70d3bd5b17",
+        "fw": "2.00",
+        "hw": "100.1",
+        "ctrl": [
+          1,
+          2
+        ],
+        "cap": {
+          "tunnel": 1,
+          "tun_tcp": 0,
+          "ev_batch": 20,
+          "local": 1,
+          "cors": 1,
+          "tun_tcp_max": 3,
+          "io_event": 1,
+          "tun_ports": [
+            0,
+            2
+          ],
+          "screens": [
+            {
+              "n": 1,
+              "text": 220,
+              "opts": 0,
+              "opt": 24,
+              "abc": [
+                "latin",
+                "cyrillic",
+                "greek"
+              ]
+            }
+          ]
+        },
+        "ch": [
+          "hr_rfid",
+          "polimex_iot"
+        ]
+      }
+    }
+  ],
+  "refusals": [
+    {
+      "ok": false,
+      "proto": 1,
+      "nonce": "0123456789abcdef0011223344556677",
+      "err": "auth"
+    },
+    {
+      "ok": false,
+      "proto": 1,
+      "nonce": "0123456789abcdef0011223344556677",
+      "err": "inactive",
+      "state": "enroll"
+    },
+    {
+      "ok": false,
+      "proto": 1,
+      "nonce": "0123456789abcdef0011223344556677",
+      "err": "inactive",
+      "state": "pending_enable"
+    },
+    {
+      "ok": false,
+      "proto": 1,
+      "nonce": "0123456789abcdef0011223344556677",
+      "err": "inactive",
+      "state": "insecure"
+    },
+    {
+      "ok": false,
+      "proto": 1,
+      "nonce": "0123456789abcdef0011223344556677",
+      "err": "inactive",
+      "state": "disabled"
+    },
+    {
+      "ok": false,
+      "err": "proto",
+      "proto": 1
+    }
+  ],
+  "check_code": {
+    "input": "polimex-enroll|463636|00112233445566778899aabbccddeeff0123456789abcdeffedcba9876543210",
+    "code": "e777c520"
+  },
+  "window": [
+    {
+      "m": 5,
+      "taken": true
+    },
+    {
+      "m": 6,
+      "taken": true
+    },
+    {
+      "m": 6,
+      "taken": false
+    },
+    {
+      "m": 8,
+      "taken": true
+    },
+    {
+      "m": 7,
+      "taken": true
+    },
+    {
+      "m": 7,
+      "taken": false
+    },
+    {
+      "m": 100,
+      "taken": true
+    },
+    {
+      "m": 37,
+      "taken": true
+    },
+    {
+      "m": 36,
+      "taken": false
+    },
+    {
+      "m": 37,
+      "taken": false
+    },
+    {
+      "m": 100,
+      "taken": false
+    },
+    {
+      "m": 99,
+      "taken": true
+    },
+    {
+      "m": 4294967295,
+      "taken": true
+    },
+    {
+      "m": 4294967232,
+      "taken": true
+    },
+    {
+      "m": 4294967231,
+      "taken": false
+    },
+    {
+      "m": 0,
+      "taken": false
+    }
+  ],
+  "never_taken": [
+    {
+      "name": "U+0000 in a text",
+      "raw": "{\"m\":9,\"text\":\"a\\u0000b\",\"sig\":\"cc6add7c71114c98\"}"
+    },
+    {
+      "name": "U+0000 in a name",
+      "raw": "{\"a\\u0000b\":1,\"m\":9,\"sig\":\"5fdca5cf096935c9\"}"
+    }
+  ],
+  "frames": [
+    {
+      "name": "heartbeat",
+      "data": {
+        "v": 1,
+        "t": "hb",
+        "s": "463636",
+        "k": "9F3A",
+        "m": 0
+      },
+      "canonical": "{\"k\":\"9F3A\",\"m\":0,\"s\":\"463636\",\"t\":\"hb\",\"v\":1}",
+      "sig": "320560c762da5651"
+    },
+    {
+      "name": "hello answer",
+      "data": {
+        "t": "hr_rfid.hello_ack",
+        "ok": true,
+        "proto": 1,
+        "snonce": "8899aabbccddeeff0011223344556677",
+        "srv_ts": "2026-12-22 15:00:00",
+        "hb_interval": 60,
+        "ack_timeout": 10,
+        "err": null,
+        "ev_batch": 20,
+        "m": 90210
+      },
+      "canonical": "{\"ack_timeout\":10,\"err\":null,\"ev_batch\":20,\"hb_interval\":60,\"m\":90210,\"ok\":true,\"proto\":1,\"snonce\":\"8899aabbccddeeff0011223344556677\",\"srv_ts\":\"2026-12-22 15:00:00\",\"t\":\"hr_rfid.hello_ack\"}",
+      "sig": "e4ce1085ef221875"
+    },
+    {
+      "name": "second hello answer, same connection",
+      "data": {
+        "t": "hr_rfid.hello_ack",
+        "ok": true,
+        "proto": 1,
+        "snonce": "8899aabbccddeeff0011223344556677",
+        "srv_ts": "2026-12-22 15:00:00",
+        "hb_interval": 60,
+        "ack_timeout": 10,
+        "err": null,
+        "ev_batch": 20,
+        "m": 90211
+      },
+      "canonical": "{\"ack_timeout\":10,\"err\":null,\"ev_batch\":20,\"hb_interval\":60,\"m\":90211,\"ok\":true,\"proto\":1,\"snonce\":\"8899aabbccddeeff0011223344556677\",\"srv_ts\":\"2026-12-22 15:00:00\",\"t\":\"hr_rfid.hello_ack\"}",
+      "sig": "db411868e380951d"
+    },
+    {
+      "name": "tunnel up",
+      "data": {
+        "v": 1,
+        "t": "tn",
+        "s": "463636",
+        "k": "9F3A",
+        "ch": "polimex_iot",
+        "sid": 31,
+        "seq": 104,
+        "fr": [
+          "AURh0AM="
+        ],
+        "st": "ok",
+        "m": 17
+      },
+      "canonical": "{\"ch\":\"polimex_iot\",\"fr\":[\"AURh0AM=\"],\"k\":\"9F3A\",\"m\":17,\"s\":\"463636\",\"seq\":104,\"sid\":31,\"st\":\"ok\",\"t\":\"tn\",\"v\":1}",
+      "sig": "5ee11b72d4ae3dba"
+    },
+    {
+      "name": "tunnel down",
+      "data": {
+        "t": "hr_rfid.tn_tx",
+        "sid": 31,
+        "seq": 1,
+        "fr": [
+          "AjEwMDADMg=="
+        ],
+        "m": 4294967295
+      },
+      "canonical": "{\"fr\":[\"AjEwMDADMg==\"],\"m\":4294967295,\"seq\":1,\"sid\":31,\"t\":\"hr_rfid.tn_tx\"}",
+      "sig": "7a89431021ab2b48"
+    },
+    {
+      "name": "names out of order, nested",
+      "data": {
+        "z": {
+          "b": 1,
+          "a": [
+            3,
+            {
+              "y": null,
+              "x": true
+            }
+          ]
+        },
+        "a": "",
+        "m": 2
+      },
+      "canonical": "{\"a\":\"\",\"m\":2,\"z\":{\"a\":[3,{\"x\":true,\"y\":null}],\"b\":1}}",
+      "sig": "db8f5824b3529bc2"
+    },
+    {
+      "name": "escapes",
+      "data": {
+        "text": "\"\\\b\t\n\f\r\u001f\u007f/",
+        "m": 3
+      },
+      "canonical": "{\"m\":3,\"text\":\"\\\"\\\\\\b\\t\\n\\f\\r\\u001f\u007f/\"}",
+      "sig": "fe33da9c96611c6f"
+    },
+    {
+      "name": "cyrillic and emoji",
+      "data": {
+        "name": "\u041a\u0430\u0441\u0430 1",
+        "icon": "\ud83d\ude00",
+        "m": 4
+      },
+      "canonical": "{\"icon\":\"\ud83d\ude00\",\"m\":4,\"name\":\"\u041a\u0430\u0441\u0430 1\"}",
+      "sig": "da0bf8f8ce3997d5"
+    },
+    {
+      "name": "limits of whole numbers",
+      "data": {
+        "lo": -9007199254740991,
+        "hi": 9007199254740991,
+        "zero": 0,
+        "m": 6
+      },
+      "canonical": "{\"hi\":9007199254740991,\"lo\":-9007199254740991,\"m\":6,\"zero\":0}",
+      "sig": "d25fbe8125830635"
+    },
+    {
+      "name": "empty containers",
+      "data": {
+        "a": {},
+        "b": [],
+        "m": 7
+      },
+      "canonical": "{\"a\":{},\"b\":[],\"m\":7}",
+      "sig": "56c51d4a27ab59f0"
+    },
+    {
+      "name": "heartbeat with health",
+      "data": {
+        "v": 1,
+        "t": "hb",
+        "s": "463636",
+        "k": "9F3A",
+        "n": 1,
+        "ctrl": [
+          1,
+          2
+        ],
+        "health": {
+          "up": 86400,
+          "mem": 21800,
+          "blk": 13800
+        },
+        "m": 8
+      },
+      "canonical": "{\"ctrl\":[1,2],\"health\":{\"blk\":13800,\"mem\":21800,\"up\":86400},\"k\":\"9F3A\",\"m\":8,\"n\":1,\"s\":\"463636\",\"t\":\"hb\",\"v\":1}",
+      "sig": "1b689a11faff20eb"
+    },
+    {
+      "name": "heartbeat of a unit without passwords",
+      "data": {
+        "v": 1,
+        "t": "hb",
+        "s": "463636",
+        "k": "9F3A",
+        "n": 2,
+        "ctrl": [
+          1,
+          2
+        ],
+        "health": {
+          "up": 86430,
+          "mem": 21800,
+          "blk": 13800,
+          "no_password": [
+            "admin",
+            "sdk"
+          ]
+        },
+        "m": 7
+      },
+      "canonical": "{\"ctrl\":[1,2],\"health\":{\"blk\":13800,\"mem\":21800,\"no_password\":[\"admin\",\"sdk\"],\"up\":86430},\"k\":\"9F3A\",\"m\":7,\"n\":2,\"s\":\"463636\",\"t\":\"hb\",\"v\":1}",
+      "sig": "d3f834b93c7edb06"
+    },
+    {
+      "name": "a change of an input",
+      "data": {
+        "v": 1,
+        "t": "io_event",
+        "s": "463636",
+        "k": "9F3A",
+        "io_event": {
+          "boot": 3141592653,
+          "n": 17,
+          "kind": "in",
+          "num": 2,
+          "on": 1,
+          "ts": "2026-12-30 19:40:05",
+          "in": [
+            0,
+            1,
+            0,
+            0
+          ],
+          "out": [
+            0,
+            0,
+            0,
+            0
+          ],
+          "lost": 0
+        },
+        "m": 9
+      },
+      "canonical": "{\"io_event\":{\"boot\":3141592653,\"in\":[0,1,0,0],\"kind\":\"in\",\"lost\":0,\"n\":17,\"num\":2,\"on\":1,\"out\":[0,0,0,0],\"ts\":\"2026-12-30 19:40:05\"},\"k\":\"9F3A\",\"m\":9,\"s\":\"463636\",\"t\":\"io_event\",\"v\":1}",
+      "sig": "9b0e3cddbea6feea"
+    },
+    {
+      "name": "the state of all inputs and outputs, without a change",
+      "data": {
+        "v": 1,
+        "t": "io_event",
+        "s": "463636",
+        "k": "9F3A",
+        "io_event": {
+          "boot": 3141592653,
+          "n": 18,
+          "in": [
+            0,
+            1,
+            0,
+            0
+          ],
+          "out": [
+            0,
+            0,
+            0,
+            0
+          ],
+          "lost": 0
+        },
+        "m": 10
+      },
+      "canonical": "{\"io_event\":{\"boot\":3141592653,\"in\":[0,1,0,0],\"lost\":0,\"n\":18,\"out\":[0,0,0,0]},\"k\":\"9F3A\",\"m\":10,\"s\":\"463636\",\"t\":\"io_event\",\"v\":1}",
+      "sig": "ab2418aa911c5a38"
+    },
+    {
+      "name": "the change was taken",
+      "data": {
+        "t": "hr_rfid.io_ack",
+        "boot": 3141592653,
+        "n": 17,
+        "status": 200,
+        "m": 11
+      },
+      "canonical": "{\"boot\":3141592653,\"m\":11,\"n\":17,\"status\":200,\"t\":\"hr_rfid.io_ack\"}",
+      "sig": "29b31c5832fabf31"
+    },
+    {
+      "name": "a message for the screen",
+      "data": {
+        "t": "hr_rfid.say",
+        "mid": 1441,
+        "scr": 1,
+        "text": "\u0414\u043e\u0431\u0440\u043e \u0443\u0442\u0440\u043e",
+        "show_s": 10,
+        "until": "2026-12-31 15:04:10",
+        "lang": "bg",
+        "m": 12
+      },
+      "canonical": "{\"lang\":\"bg\",\"m\":12,\"mid\":1441,\"scr\":1,\"show_s\":10,\"t\":\"hr_rfid.say\",\"text\":\"\u0414\u043e\u0431\u0440\u043e \u0443\u0442\u0440\u043e\",\"until\":\"2026-12-31 15:04:10\"}",
+      "sig": "95b8ec35042d5c16"
+    },
+    {
+      "name": "the end of a message on the screen",
+      "data": {
+        "v": 1,
+        "t": "said",
+        "s": "463636",
+        "k": "9F3A",
+        "said": {
+          "boot": 3141592653,
+          "n": 4,
+          "mid": 1441,
+          "scr": 1,
+          "st": "shown"
+        },
+        "m": 13
+      },
+      "canonical": "{\"k\":\"9F3A\",\"m\":13,\"s\":\"463636\",\"said\":{\"boot\":3141592653,\"mid\":1441,\"n\":4,\"scr\":1,\"st\":\"shown\"},\"t\":\"said\",\"v\":1}",
+      "sig": "258583e49a7687d1"
+    },
+    {
+      "name": "the end of the message was taken",
+      "data": {
+        "t": "hr_rfid.said_ack",
+        "boot": 3141592653,
+        "n": 4,
+        "status": 200,
+        "m": 14
+      },
+      "canonical": "{\"boot\":3141592653,\"m\":14,\"n\":4,\"status\":200,\"t\":\"hr_rfid.said_ack\"}",
+      "sig": "98208a2655b25e8e"
+    },
+    {
+      "name": "hello answer with the signs of a server that takes inputs, outputs and screens",
+      "data": {
+        "t": "hr_rfid.hello_ack",
+        "ok": true,
+        "proto": 1,
+        "snonce": "8899aabbccddeeff0011223344556677",
+        "srv_ts": "2026-12-22 15:00:00",
+        "hb_interval": 60,
+        "ack_timeout": 10,
+        "err": null,
+        "ev_batch": 20,
+        "io_event": 1,
+        "screens": 1,
+        "m": 15
+      },
+      "canonical": "{\"ack_timeout\":10,\"err\":null,\"ev_batch\":20,\"hb_interval\":60,\"io_event\":1,\"m\":15,\"ok\":true,\"proto\":1,\"screens\":1,\"snonce\":\"8899aabbccddeeff0011223344556677\",\"srv_ts\":\"2026-12-22 15:00:00\",\"t\":\"hr_rfid.hello_ack\"}",
+      "sig": "a23069f2101e5c88"
+    },
+    {
+      "name": "tunnel open, serial, one byte of checksum",
+      "data": {
+        "t": "hr_rfid.tn_open",
+        "sid": 31,
+        "dev": 12,
+        "uart": {
+          "port": 0,
+          "baud": 1200,
+          "parity": "E",
+          "bits": 7,
+          "stop": 2
+        },
+        "framing": {
+          "label": "payment terminal",
+          "start": "02",
+          "end": "03",
+          "checksum": {
+            "algo": "xor",
+            "encoding": "raw",
+            "width": 1,
+            "from": "after_start",
+            "to": "end_incl",
+            "at": "after_end"
+          },
+          "control": [
+            {
+              "byte": "06",
+              "class": "ack"
+            },
+            {
+              "byte": "15",
+              "class": "nak"
+            }
+          ],
+          "ack": "06",
+          "nak": "15",
+          "auto_ack": true,
+          "nak_retries": 2,
+          "interbyte_ms": 150,
+          "max_frame": 256
+        },
+        "lossy": false,
+        "idle_close_s": 120,
+        "m": 16
+      },
+      "canonical": "{\"dev\":12,\"framing\":{\"ack\":\"06\",\"auto_ack\":true,\"checksum\":{\"algo\":\"xor\",\"at\":\"after_end\",\"encoding\":\"raw\",\"from\":\"after_start\",\"to\":\"end_incl\",\"width\":1},\"control\":[{\"byte\":\"06\",\"class\":\"ack\"},{\"byte\":\"15\",\"class\":\"nak\"}],\"end\":\"03\",\"interbyte_ms\":150,\"label\":\"payment terminal\",\"max_frame\":256,\"nak\":\"15\",\"nak_retries\":2,\"start\":\"02\"},\"idle_close_s\":120,\"lossy\":false,\"m\":16,\"sid\":31,\"t\":\"hr_rfid.tn_open\",\"uart\":{\"baud\":1200,\"bits\":7,\"parity\":\"E\",\"port\":0,\"stop\":2}}",
+      "sig": "2e756e268a65d309"
+    },
+    {
+      "name": "tunnel open, serial, four bytes of checksum",
+      "data": {
+        "t": "hr_rfid.tn_open",
+        "sid": 32,
+        "dev": 13,
+        "uart": {
+          "port": 2,
+          "baud": 115200,
+          "parity": "N",
+          "bits": 8,
+          "stop": 1
+        },
+        "framing": {
+          "label": "fiscal device",
+          "start": "01",
+          "end": "03",
+          "markers": {
+            "post": "05"
+          },
+          "length": {
+            "at": "after_start",
+            "size": 4,
+            "endian": "be",
+            "encoding": "nibble_ascii",
+            "measures": "total",
+            "add": -26
+          },
+          "checksum": {
+            "algo": "sum16",
+            "encoding": "nibble_ascii",
+            "width": 4,
+            "from": "after_start",
+            "to": "post",
+            "at": "before_end"
+          },
+          "control": [
+            {
+              "byte": "15",
+              "class": "nak"
+            },
+            {
+              "byte": "16",
+              "class": "busy"
+            }
+          ],
+          "auto_ack": false,
+          "interbyte_ms": 50,
+          "max_frame": 512
+        },
+        "lossy": false,
+        "idle_close_s": 120,
+        "m": 17
+      },
+      "canonical": "{\"dev\":13,\"framing\":{\"auto_ack\":false,\"checksum\":{\"algo\":\"sum16\",\"at\":\"before_end\",\"encoding\":\"nibble_ascii\",\"from\":\"after_start\",\"to\":\"post\",\"width\":4},\"control\":[{\"byte\":\"15\",\"class\":\"nak\"},{\"byte\":\"16\",\"class\":\"busy\"}],\"end\":\"03\",\"interbyte_ms\":50,\"label\":\"fiscal device\",\"length\":{\"add\":-26,\"at\":\"after_start\",\"encoding\":\"nibble_ascii\",\"endian\":\"be\",\"measures\":\"total\",\"size\":4},\"markers\":{\"post\":\"05\"},\"max_frame\":512,\"start\":\"01\"},\"idle_close_s\":120,\"lossy\":false,\"m\":17,\"sid\":32,\"t\":\"hr_rfid.tn_open\",\"uart\":{\"baud\":115200,\"bits\":8,\"parity\":\"N\",\"port\":2,\"stop\":1}}",
+      "sig": "d1fd790f329d5e33"
+    },
+    {
+      "name": "tunnel open, network, a pause ends the frame",
+      "data": {
+        "t": "hr_rfid.tn_open",
+        "sid": 33,
+        "dev": 14,
+        "transport": "tcp",
+        "net": {
+          "host": "192.0.2.77",
+          "port": 9100
+        },
+        "framing": {
+          "label": "network device",
+          "interbyte_ms": 50
+        },
+        "lossy": false,
+        "idle_close_s": 120,
+        "m": 18
+      },
+      "canonical": "{\"dev\":14,\"framing\":{\"interbyte_ms\":50,\"label\":\"network device\"},\"idle_close_s\":120,\"lossy\":false,\"m\":18,\"net\":{\"host\":\"192.0.2.77\",\"port\":9100},\"sid\":33,\"t\":\"hr_rfid.tn_open\",\"transport\":\"tcp\"}",
+      "sig": "1c886e29c60bec6c"
+    },
+    {
+      "name": "tunnel close from the server",
+      "data": {
+        "t": "hr_rfid.tn_close",
+        "sid": 31,
+        "reason": "done",
+        "m": 19
+      },
+      "canonical": "{\"m\":19,\"reason\":\"done\",\"sid\":31,\"t\":\"hr_rfid.tn_close\"}",
+      "sig": "fb17fb41f815b223"
+    }
+  ]
+}

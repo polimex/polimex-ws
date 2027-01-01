@@ -1,5 +1,5 @@
 # Polimex Holding Ltd. - https://polimex.co
-"""The secret of one device and the keys of its live connection (proto 4).
+"""The secret of one device and the keys of its live connection.
 
 Kept apart from ``polimex.ws.endpoint`` on purpose. The hosts (a gateway, an
 access control module) take over every field of the endpoint through
@@ -22,7 +22,7 @@ from odoo.tools import SQL
 
 from odoo.addons.base.models.ir_sequence import _drop_sequences, _select_nextval
 
-from ..lib import proto4
+from ..lib import signing
 
 # How many connection numbers of a device are remembered, so that a recorded
 # hello sent again does not end the live connection. One older than these would
@@ -147,13 +147,30 @@ class PolimexWsIdentity(models.Model):
     open_connection_since = fields.Datetime(
         readonly=True,
         help="Since when the device calls without https, so that its key cannot be "
-        "taken. Empty again once it sends its key over a protected connection.",
+        "taken. Empty again once its key is approved, a new key is asked for or it "
+        "connects.",
+    )
+    other_version_since = fields.Datetime(
+        readonly=True,
+        help="Since when the device calls with a firmware that does not match this "
+        "Odoo and is not let in. Empty again once it connects.",
     )
     refused_at = fields.Datetime(
         readonly=True,
-        help="When a call with this serial number was last refused for its key or "
-        "for a connection without https; repeated calls within a minute are not "
-        "counted. A later message from the device itself means that it works.",
+        help="When a call with this serial number was last refused for its key, for "
+        "a connection without https or for its firmware; repeated calls within a "
+        "minute are not counted. A later message from the device itself means that "
+        "it works.",
+    )
+    refused_for = fields.Selection(
+        [
+            ("wrong_key", "Wrong Key"),
+            ("open_connection", "Unprotected Connection"),
+            ("other_version", "Firmware Does Not Match"),
+        ],
+        readonly=True,
+        help="Why the last refused call with this serial number was refused. Empty "
+        "when a later call showed that this trouble is over.",
     )
     last_counter = fields.Integer(
         groups=NO_ACCESS,
@@ -218,18 +235,40 @@ class PolimexWsIdentity(models.Model):
         )
         self.search(silent & Domain("unclaimed", "=", True)).endpoint_id.unlink()
 
-    def _note_refused(self):
-        """Anybody can call with a serial number: one write a minute at most."""
-        now = fields.Datetime.now()
-        if not self.refused_at or self.refused_at < now - timedelta(minutes=1):
-            self.refused_at = now
+    def _note_refused(self, reason):
+        """Keep the last reason why a call was refused. True when it is new since
+        the device was last connected, so that people are told of it once. Anybody
+        can call with a serial number: the same reason is written once a minute."""
+        now, since = fields.Datetime.now(), "%s_since" % reason
+        is_new = not self[since]
+        if (
+            is_new
+            or self.refused_for != reason
+            or self.refused_at < now - timedelta(minutes=1)
+        ):
+            self.write(
+                {
+                    "refused_at": now,
+                    "refused_for": reason,
+                    since: self[since] or now,
+                }
+            )
+        return is_new
 
-    def _is_refused(self):
-        """Whether the last thing heard with this serial number was refused. A
+    def _refusal_is_over(self):
+        """The device came the right way: with its key, or over a connection on
+        which it can be asked for one."""
+        if self.refused_for:
+            self.refused_for = False
+
+    def _refused_now_for(self):
+        """Why the last thing heard with this serial number was refused, if it was. A
         stranger's call, after which the device went on working, is not the
         reason why the device is silent now."""
         heard = self.endpoint_id.ws_last_seen
-        return bool(self.refused_at and (not heard or self.refused_at > heard))
+        if self.refused_at and (not heard or self.refused_at > heard):
+            return self.refused_for
+        return False
 
     def _wait_for_row(self):
         """Take the row before a key is written in it. When another transaction
@@ -252,7 +291,7 @@ class PolimexWsIdentity(models.Model):
         self.ensure_one()
         if not self.pending_secret:
             return False
-        return proto4.check_code(self.pending_secret, self.endpoint_id.serial)
+        return signing.check_code(self.pending_secret, self.endpoint_id.serial)
 
     def _offer(self, secret):
         """Keep the key a device sent until a person approves it. True when
@@ -304,6 +343,8 @@ class PolimexWsIdentity(models.Model):
                 "pending_conflict": False,
                 "wrong_key_since": False,
                 "open_connection_since": False,
+                "other_version_since": False,
+                "refused_for": False,
             }
         )
 
@@ -320,6 +361,8 @@ class PolimexWsIdentity(models.Model):
                 "pending_conflict": False,
                 "wrong_key_since": False,
                 "open_connection_since": False,
+                "other_version_since": False,
+                "refused_for": False,
             }
         )
 
@@ -333,16 +376,19 @@ class PolimexWsIdentity(models.Model):
         if nonce in used:
             return False
         serial = self.endpoint_id.serial
-        server_nonce = secrets.token_hex(proto4.SERVER_NONCE_HEX_LEN // 2)
+        server_nonce = secrets.token_hex(signing.SERVER_NONCE_HEX_LEN // 2)
         self.write(
             {
                 "server_nonce": server_nonce,
-                "session_key": proto4.session_key(
+                "session_key": signing.session_key(
                     self.device_secret, serial, nonce, server_nonce
                 ),
-                "channel_key": proto4.channel_key(self.device_secret, serial, nonce),
+                "channel_key": signing.channel_key(self.device_secret, serial, nonce),
                 "last_counter": -1,
                 "wrong_key_since": False,
+                "open_connection_since": False,
+                "other_version_since": False,
+                "refused_for": False,
                 "used_nonces": ",".join([*used, nonce][-REMEMBERED_NONCES:]),
             }
         )
@@ -361,9 +407,9 @@ class PolimexWsIdentity(models.Model):
         self.ensure_one()
         if not self.session_key:
             return "it has no live connection"
-        if not proto4.within_limits(data):
+        if not signing.within_limits(data):
             return "it is nested too deep or has a name that is not in ASCII"
-        if not proto4.check_frame(self.session_key, data):
+        if not signing.check_frame(self.session_key, data):
             return "its signature does not match what arrived"
         counter = data["m"]
         # The column holds 31 bits: at one frame a second a connection would
@@ -377,7 +423,7 @@ class PolimexWsIdentity(models.Model):
         """The type of the message travels beside the payload, so it is signed
         as ``t``: nobody on the way can turn one message into another."""
         self.ensure_one()
-        return proto4.sign_frame(
+        return signing.sign_frame(
             self.session_key, dict(payload, t=mtype), self._next_counter()
         )
 
@@ -405,7 +451,7 @@ class PolimexWsIdentity(models.Model):
 
     def _next_counter(self):
         number = _select_nextval(self.env.cr, self._counter_name())[0]
-        return number % (proto4.COUNTER_MAX + 1)
+        return number % (signing.COUNTER_MAX + 1)
 
     @api.ondelete(at_uninstall=True)
     def _unlink_drop_counter(self):

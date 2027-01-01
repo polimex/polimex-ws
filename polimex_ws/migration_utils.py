@@ -58,7 +58,6 @@ _EP_COLS = (
     "ws_provision_pending",
     "ws_auth_fail_count",
     "ws_auth_fail_since",
-    "ws_last_n",
 )
 
 

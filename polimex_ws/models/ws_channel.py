@@ -1,14 +1,10 @@
 # Polimex Holding Ltd. - https://polimex.co
-"""Protocol version 4 of the device channel, beside version 3.
+"""Who a device is, and how its messages are signed and checked.
 
-What is different from version 3:
-
-* every device has a secret of its own, and a person approves it once;
-* each connection has its own key, worked out on both sides - it is never sent
-  (``lib/proto4.py`` says why);
-* every frame, in both directions, is signed with that key and numbered;
-* a device with an approved secret is no longer heard on version 3, or the new
-  protection could be walked around with the old one.
+* Every device has a secret of its own, and a person approves it once.
+* Each connection has its own key, worked out on both sides - it is never sent
+  (``lib/signing.py`` says why).
+* Every frame, in both directions, is signed with that key and numbered.
 
 A frame is checked ONCE. On a system with access control and IoT both branches
 receive the same frame; a second check would take it for a repeated one. The
@@ -29,14 +25,8 @@ from odoo.exceptions import ConcurrencyError, UserError
 
 from odoo.addons.bus.websocket import wsrequest
 
-from ..lib import proto4
-from .ws_mixin import (
-    HELLO_ACK,
-    SYNC,
-    WS_PROTO_4,
-    key_can_name_a_channel,
-    serial_can_be_looked_up,
-)
+from ..lib import signing
+from .ws_mixin import HELLO_ACK, SYNC, WS_PROTO_VERSION
 
 _logger = logging.getLogger(__name__)
 
@@ -54,13 +44,18 @@ SEND_YOUR_KEY = {"err": "inactive", "state": "enroll"}
 NOT_PRIVATE = {"err": "inactive", "state": "insecure"}
 SWITCHED_OFF = {"err": "inactive", "state": "disabled"}
 
+# The short key, last in the name of the channel anybody may listen on.
 _LABEL_RE = re.compile(r"[0-9A-Fa-f]{4}")
 # A serial number as the firmware holds it (FlashConfig.h, convertor[7]).
 _SERIAL_RE = re.compile(r"[0-9A-Za-z]{1,6}")
 
 
-def is_proto4(data):
-    return type(data.get("v")) is int and data["v"] == WS_PROTO_4
+def serial_can_be_looked_up(serial):
+    """Whether the database can be asked about a serial number that came from
+    the network. It fails on a zero character and on half of a surrogate pair
+    (both valid in JSON), and no device has a number with other letters than
+    those of ASCII."""
+    return isinstance(serial, str) and "\x00" not in serial and serial.isascii()
 
 
 class PolimexWsMixin(models.AbstractModel):
@@ -94,7 +89,10 @@ class PolimexWsMixin(models.AbstractModel):
         """A key approved for a record that is gone was approved for that
         record: one that takes the serial number after it starts without."""
         identity = self._ws_identity()
-        if identity.device_secret and sum(map(len, self._ws_hosts())) == 1:
+        if (
+            identity.device_secret
+            and sum(map(len, self._ws_endpoint()._ws_hosts())) == 1
+        ):
             identity._forget()
 
     def write(self, vals):
@@ -124,14 +122,10 @@ class PolimexWsMixin(models.AbstractModel):
 
     def _ws_tell_people(self, text):
         """A note on every record of the device in use: the people of each app
-        look at their own. In the language of its company - what arrives over
-        the connection has none. ``text`` gives the note for an environment."""
-        for hosts in self._ws_hosts():
-            for rec in hosts.filtered("active"):
-                company = rec.company_id if "company_id" in rec._fields else None
-                lang = company.partner_id.lang if company else None
-                rec = rec.with_context(lang=lang)
-                rec.message_post(body=text(rec.env))
+        look at their own. ``text`` gives the note for an environment."""
+        for host in self._ws_endpoint()._ws_hosts_in_use():
+            rec = host._ws_for_people()
+            rec.message_post(body=text(rec.env))
 
     def action_ws_allow(self):
         """Approve the key the device sent. The code the person saw comes in
@@ -148,30 +142,44 @@ class PolimexWsMixin(models.AbstractModel):
         return True
 
     def action_ws_rekey(self):
+        """Ask for a new key. The short one is forgotten with the approved one:
+        a device that was reset comes with other ones."""
         self.check_access("write")
         for rec in self:
             rec._ws_endpoint()._ws_check_companies()
             rec._ws_identity()._forget()
-        return super().action_ws_rekey()
+            rec.sudo().write({"key": False, "ws_provision_pending": True})
+            rec.message_post(
+                body=self.env._(
+                    "A new key was asked for. The device works again in real time "
+                    "after it sends its key and a person approves it."
+                )
+            )
+        return True
 
     # ------------------------------------------------------------------
     # Odoo -> device
     # ------------------------------------------------------------------
+    @api.model
+    def _ws_channel_name(self, serial, last):
+        """The only place that knows how the channel of a device is named."""
+        return "%s#%s#%s" % (self._ws_channel_prefix(), serial, last)
+
     def _ws_channel(self):
-        identity = self._ws_identity()
-        if not identity.device_secret:
-            return super()._ws_channel()
-        return self._ws_channel_name(self.sudo().serial, identity.channel_key)
+        """The channel only this device can name."""
+        return self._ws_channel_name(
+            self.sudo().serial, self._ws_identity().channel_key
+        )
 
     def _ws_is_set_up(self):
-        if self._ws_identity().device_secret:
-            return self.sudo().ws_enabled
-        return super()._ws_is_set_up()
+        """Whether the device has what a real-time connection needs."""
+        return bool(self.sudo().ws_enabled and self._ws_identity().device_secret)
 
     def _ws_send(self, mtype, payload):
+        """Send ``payload`` to the device, signed. False when it has no live
+        connection: nothing left Odoo. Elevated rights only for the keys: they
+        are closed to whoever started the work, and never in the message."""
         identity = self._ws_identity()
-        if not identity.device_secret:
-            return super()._ws_send(mtype, payload)
         if not (self.sudo().ws_enabled and identity.session_key):
             return False
         self.env["bus.bus"]._sendone(
@@ -192,69 +200,28 @@ class PolimexWsMixin(models.AbstractModel):
     # ------------------------------------------------------------------
     @api.model
     def _ws_dispatch(self, data):
+        """Entry point of every message of a device. The connection itself is
+        anonymous: who speaks is known only from the signature."""
         if not isinstance(data, dict):
-            return None
-        if not serial_can_be_looked_up(data.get("s")):
-            _logger.debug("WS: a serial number with letters no device has")
-            return None
-        if self._ws_refuse_impossible_key(data):
-            return None
-        if is_proto4(data):
-            return self._ws_dispatch_proto4(data)
-        device = self._ws_find_device(data.get("s"))
-        if device and device._ws_identity().device_secret:
-            # Said once per connection, not on every heartbeat.
-            if data.get("t") == "hello" and data.get("k"):
-                device._ws_warn_refused(
-                    "WS: %s has an approved secure key but speaks the old protocol "
-                    "(version %r) - refused. If its firmware was taken back to an "
-                    "older one on purpose, ask for a new key on its record.",
-                    device.sudo().serial,
-                    data.get("v"),
-                )
-                device._ws_note_wrong_key()
-                self._ws_auth_failed(device, data["t"])
-                self._ws_nack_hello(data["s"], data["k"], device)
-            return None
-        return super()._ws_dispatch(data)
-
-    @api.model
-    def _ws_refuse_impossible_key(self, data):
-        """True for a message with a key no device has, which cannot stand in
-        the name of a channel. Asked here, before either protocol: every refusal
-        further on may be sent to a channel named after that key. Not answered,
-        but counted as any other wrong key."""
-        key = data.get("k")
-        if key_can_name_a_channel(key):
-            return False
-        device = self._ws_find_device(data.get("s"))
-        if device:
-            device._ws_warn_refused(
-                "WS: message of %s refused - no key is like the one it came with "
-                "(%s characters)",
-                device.sudo().serial,
-                len(str(key)),
-            )
-        self._ws_auth_failed(device, data.get("t"))
-        return True
-
-    @api.model
-    def _ws_find_device(self, serial):
-        if not serial:
-            return self.browse()
-        devices = self.sudo().with_context(active_test=False)
-        return devices.search([("serial", "=", str(serial))], limit=1)
-
-    @api.model
-    def _ws_dispatch_proto4(self, data):
+            return
         serial, label, mtype = data.get("s"), data.get("k"), data.get("t")
         if not (
-            isinstance(serial, str)
+            serial_can_be_looked_up(serial)
             and isinstance(label, str)
             and _LABEL_RE.fullmatch(label)
             and isinstance(mtype, str)
         ):
-            _logger.debug("WS: malformed version 4 frame")
+            # The names only: what they hold may be a key.
+            _logger.info(
+                "WS: malformed frame with %s", [name[:20] for name in list(data)[:20]]
+            )
+            return
+        version = data.get("v")
+        if type(version) is not int or version != WS_PROTO_VERSION:
+            if mtype == "hello":
+                self._ws_refuse_version(data)
+            else:
+                _logger.debug("WS: %r from %s of another version", mtype, serial)
             return
         device = self._ws_find_device(serial)
         if not device:
@@ -274,7 +241,7 @@ class PolimexWsMixin(models.AbstractModel):
             if mtype == "hello":
                 # Before the handler and outside its savepoint: whatever goes
                 # wrong there, the device has its answer and can work.
-                device._ws_accept_hello()
+                device._ws_accept_hello(data)
             device._ws_run_handler(data)
             # A handler that fails is rolled back, and the rollback empties the
             # cursor's cache: without its verdict the other branch would check
@@ -284,6 +251,41 @@ class PolimexWsMixin(models.AbstractModel):
             self._ws_refuse_hello(data, refusal)
         elif refusal is REFUSED_AUTH and device._ws_may_ask_for_hello():
             self._ws_send_public(serial, label, SYNC, {"pending_cmds": 0})
+
+    @api.model
+    def _ws_refuse_version(self, data):
+        """Tell a device which version this server speaks. It works over HTTP
+        until its firmware and the server speak the same one."""
+        serial = data["s"]
+        if not _SERIAL_RE.fullmatch(serial):
+            return
+        _logger.info(
+            "WS: hello of %s refused - it speaks version %.20r of the protocol, "
+            "this server speaks %s. Update the firmware of the device or Odoo.",
+            serial,
+            data.get("v"),
+            WS_PROTO_VERSION,
+        )
+        self._ws_send_public(
+            serial,
+            data["k"],
+            HELLO_ACK,
+            {"ok": False, "err": "proto", "proto": WS_PROTO_VERSION},
+        )
+        device = self._ws_find_device(serial)
+        # Nobody signs a hello of another version. While the device is online it
+        # is a stranger's, or the device says it again when it is not.
+        if (
+            device
+            and not device.ws_online
+            and any(device._ws_endpoint()._ws_hosts_in_use())
+        ):
+            device._ws_note_other_version()
+
+    @api.model
+    def _ws_find_device(self, serial):
+        devices = self.sudo().with_context(active_test=False)
+        return devices.search([("serial", "=", serial)], limit=1)
 
     @api.model
     def _ws_refuse_hello(self, data, refusal):
@@ -297,8 +299,8 @@ class PolimexWsMixin(models.AbstractModel):
             HELLO_ACK,
             {
                 "ok": False,
-                "proto": WS_PROTO_4,
-                "nonce": nonce if proto4.valid_nonce(nonce) else None,
+                "proto": WS_PROTO_VERSION,
+                "nonce": nonce if signing.valid_nonce(nonce) else None,
                 **refusal,
             },
         )
@@ -374,14 +376,10 @@ class PolimexWsMixin(models.AbstractModel):
         known = self.env.cr.cache.get(WS_VERDICT_KEY)
         if known and known[0] is data and known[1] == endpoint_id:
             return known[2]
-        check = (
-            self._ws_check_hello_proto4
-            if data["t"] == "hello"
-            else self._ws_check_frame
-        )
-        refusal = check(data)
+        hello = data["t"] == "hello"
+        refusal = (self._ws_check_hello if hello else self._ws_check_frame)(data)
         if refusal is REFUSED_AUTH:
-            self._ws_auth_failed(self, data["t"])
+            self._ws_auth_failed(data["t"])
         self._ws_keep_verdict(data, refusal)
         return refusal
 
@@ -407,18 +405,18 @@ class PolimexWsMixin(models.AbstractModel):
         again = self.sudo()._ws_auth_fail_window_is_open()
         _logger.log(logging.INFO if again else logging.WARNING, text, *args)
 
-    def _ws_check_hello_proto4(self, data):
+    def _ws_check_hello(self, data):
         nonce, serial = data.get("nonce"), self.sudo().serial
-        if not proto4.valid_nonce(nonce):
+        if not signing.valid_nonce(nonce):
             self._ws_warn_refused("WS: hello of %s refused - no valid nonce", serial)
             return REFUSED_AUTH
-        if not any(True in hosts.mapped("active") for hosts in self._ws_hosts()):
+        if not any(self._ws_endpoint()._ws_hosts_in_use()):
             _logger.info("WS: hello of %s refused - its record is archived", serial)
             return SWITCHED_OFF
         identity = self._ws_identity()
         if not identity.device_secret:
             return self._ws_take_offered_key(data)
-        if not proto4.check_hello_auth(
+        if not signing.check_hello_auth(
             identity.device_secret, serial, nonce, data.get("auth")
         ):
             self._ws_warn_refused(
@@ -429,6 +427,7 @@ class PolimexWsMixin(models.AbstractModel):
             )
             self._ws_note_wrong_key()
             return REFUSED_AUTH
+        identity._refusal_is_over()
         if not self.sudo().ws_enabled:
             _logger.info("WS: hello of %s refused - its channel is off", serial)
             return SWITCHED_OFF
@@ -439,34 +438,37 @@ class PolimexWsMixin(models.AbstractModel):
             return REFUSED_AUTH
         return None
 
-    def _ws_hosts(self):
-        return self._ws_endpoint()._ws_hosts()
+    # Why a device is not let in. It calls every few minutes, and only people can
+    # help it: they are told once, until it connects again.
+    def _ws_is_first_refusal(self, reason):
+        identity = self._ws_identity() or self._ws_new_identity(self._ws_endpoint())
+        return identity._note_refused(reason)
 
     def _ws_note_wrong_key(self):
-        """Tell the people once, until the device connects again: it calls
-        every few minutes, and only they can help it."""
-        identity = self._ws_identity()
-        identity._note_refused()
-        if identity.wrong_key_since:
+        if not self._ws_is_first_refusal("wrong_key"):
             return
-        identity.wrong_key_since = fields.Datetime.now()
         self._ws_tell_people(
             lambda env: env._(
                 "A device with this serial number calls without the approved key "
-                "and is not let in. If the device was reset, replaced or taken back "
-                "to older firmware, ask for a new key here. Otherwise something "
-                "else uses its number."
+                "and is not let in. If the device was reset or replaced, ask for a "
+                "new key here. Otherwise something else uses its number."
+            )
+        )
+
+    def _ws_note_other_version(self):
+        if not self._ws_is_first_refusal("other_version"):
+            return
+        self._ws_tell_people(
+            lambda env: env._(
+                "The firmware of the device does not match this Odoo, so it is not "
+                "let in. Update the firmware of the device. If it is already the "
+                "newest one, the administrator of the server has to update Odoo."
             )
         )
 
     def _ws_note_open_connection(self):
-        """Tell the people once that the device cannot give its key: only they
-        can change the address it calls."""
-        identity = self._ws_identity() or self._ws_new_identity(self._ws_endpoint())
-        identity._note_refused()
-        if identity.open_connection_since:
+        if not self._ws_is_first_refusal("open_connection"):
             return
-        identity.open_connection_since = fields.Datetime.now()
         _logger.warning(
             "WS: %s calls over an unprotected connection. If its address starts "
             "with https, Odoo is behind a proxy and needs proxy_mode.",
@@ -497,7 +499,7 @@ class PolimexWsMixin(models.AbstractModel):
             return None, NOT_PRIVATE
         offer = data.get("enroll")
         secret = offer.get("secret") if isinstance(offer, dict) else None
-        if not proto4.valid_key(secret):
+        if not signing.valid_key(secret):
             return None, SEND_YOUR_KEY
         return secret, None
 
@@ -519,7 +521,7 @@ class PolimexWsMixin(models.AbstractModel):
         if refusal is NOT_PRIVATE:
             self._ws_note_open_connection()
             return refusal
-        self._ws_identity().open_connection_since = False
+        self._ws_identity()._refusal_is_over()
         if refusal:
             return refusal
         identity = self._ws_identity() or self._ws_new_identity(self._ws_endpoint())
@@ -545,21 +547,16 @@ class PolimexWsMixin(models.AbstractModel):
     # ------------------------------------------------------------------
     # Answer to a hello
     # ------------------------------------------------------------------
-    def _ws_accept_hello(self):
+    def _ws_accept_hello(self, data):
         """The answer goes out FIRST: until the device has it, it has no key
-        and cannot check anything the branch sends after it."""
+        and cannot check anything the branch sends after it. The device then
+        does not repeat what it said, so that is kept here and not with the work
+        of the branch, which may fail and be taken back."""
         self._ws_send(
             HELLO_ACK,
             {
-                **self._ws_hello_ack(WS_PROTO_4),
+                **self._ws_hello_ack(data),
                 "snonce": self._ws_identity().server_nonce,
             },
         )
-
-    def _ws_on_hello(self, data):
-        if not is_proto4(data):
-            return super()._ws_on_hello(data)
-        self.ensure_one()
-        self._ws_record_hello(data)
-        self.sudo()._ws_after_hello()
-        return None
+        self._ws_shielded(self._ws_record_hello, data, self._ws_text_not_processed)
