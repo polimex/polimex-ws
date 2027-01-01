@@ -1,13 +1,13 @@
 # Polimex Holding Ltd. - https://polimex.co
-"""Signing of the device real-time channel, protocol version 4.
+"""Signing of the device real-time channel.
 
 Pure functions, no Odoo and no database: what is signed, how it is written
 before signing, and how a signature is checked. The firmware implements the
 same functions; the two are held together by one file of worked examples
-(``tests/proto4_vectors.json``) that both test suites read.
+(``tests/wire_vectors.json``) that both test suites read.
 
-Specification: ``ODOO_BUS_PROTO4_SPEC_DRAFT.md`` in the firmware repository,
-sections S4 (hello) and S5 (frames, channel).
+Specification: ``docs/odoo-bus/ODOO_BUS_PROTOCOL_SPEC.md`` in the firmware
+repository.
 
 No key ever travels to the device. Anybody may listen on a bus channel whose
 name they know (core ``ir.websocket._prepare_subscribe_data`` checks only that
@@ -112,7 +112,7 @@ def _write(value, out):
         out.append("}")
     else:
         # A fraction is written differently by Python and by the device, so a
-        # signed frame carries whole numbers only (specification S5).
+        # signed frame carries whole numbers only (specification, section 16).
         raise ValueError(
             "a signed frame cannot carry a value of type %s" % type(value).__name__
         )
@@ -140,7 +140,7 @@ def _hmac_hex(key_hex, message):
 
 
 def hello_auth(device_secret, serial, nonce):
-    """Proof of the device's own secret in a hello (S4)."""
+    """Proof of the device's own secret in a hello (specification, section 15)."""
     return _hmac_hex(device_secret, ("%s|%s" % (serial, nonce)).encode("utf-8"))
 
 

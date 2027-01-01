@@ -84,7 +84,7 @@ class TestWsHealth(TransactionCase):
 
     def test_what_a_hello_leaves_out_is_not_known(self):
         """Nothing of the last start is shown as if it were of this one, also
-        when the hello has no status at all (older firmware)."""
+        when the hello has no status at all."""
         said = {"up": 5, "mem": 20000}
         for health, started, memory in (
             (said, NOW + timedelta(seconds=595), 20000),

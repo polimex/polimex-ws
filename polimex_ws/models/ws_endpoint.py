@@ -1,18 +1,14 @@
 # Polimex Holding Ltd. - https://polimex.co
-"""The shared per-serial credential + presence row (``polimex.ws.endpoint``).
+"""The connection of one device (``polimex.ws.endpoint``).
 
-ONE row per physical device serial. Both host models (``hr.rfid.webstack`` and
-``polimex.iot.gateway``) delegate their real-time credential and presence to it
-via ``_inherits`` and a get-or-create-by-serial ``create`` override, so a single
-physical device that serves BOTH access-control controllers AND an IoT tunnel has
-exactly ONE key and ONE presence watermark - fixing the double-credential drift
-that a per-host key produced when the two diverged.
+ONE row per serial number. Both host models (``hr.rfid.webstack`` and
+``polimex.iot.gateway``) hand their connection over to it with ``_inherits``, so
+a device that serves access control AND a tunnel to serial devices is online, or
+not, for both.
 
-The row carries only the transport credential/presence (key + ws_* state); the
-device's business identity (name, company, controllers, wired serial devices)
-stays on the host records. It inherits ``polimex.ws.mixin`` purely to reuse the
-presence compute/search + the config-parameter helpers - the transport dispatch
-methods on the mixin are never called on an endpoint (they run on the hosts).
+What the device is for people (name, company, controllers, wired devices) stays on
+the host records; its secret is in ``polimex.ws.identity``. The row inherits
+``polimex.ws.mixin`` for the presence; the messages are served by the hosts.
 """
 
 from psycopg2.errors import UniqueViolation
@@ -33,14 +29,8 @@ class PolimexWsEndpoint(models.Model):
     _description = "Polimex WebSocket Endpoint (per-serial shared credential)"
     _order = "serial"
 
-    # serial is the dedup key: one endpoint per physical serial. NOT required -
-    # a host created without a serial yet (rare manual case) gets its own fresh
-    # endpoint (serial NULL; Postgres UNIQUE permits many NULLs); the real
-    # register/discovery flows always create the host WITH a serial, so they
-    # dedup through the create override. UNIQUE guarantees one row per serial.
-    # No index=True: the UNIQUE(serial) constraint below already provides the
-    # btree index (core convention - cf. ir_config_parameter.key); index=True
-    # would build a second redundant index on the same column.
+    # Not required: a host made by hand may have no serial number yet and gets a
+    # connection of its own. The constraint below is the index too.
     serial = fields.Char(
         string="Serial number",
         help="The physical device serial this credential belongs to.",
@@ -49,31 +39,23 @@ class PolimexWsEndpoint(models.Model):
         "UNIQUE(serial)", "A websocket endpoint for this serial already exists."
     )
 
-    # default=False (UNPROVISIONED) - NOT '0000' (owner + FW-Q26, 2026-07-19).
-    # '0000' is a legacy/insecure placeholder, never a valid minted credential
-    # (the firmware derives a NON-zero MAC key on reset). A fresh endpoint is
-    # therefore keyless: it adopts the device's presented key on the first
-    # authenticated hello (TOFU) - but ONLY a NON-zero key (a device presenting
-    # '0000' is left unprovisioned, never adopted; see the mixin _ws_check_hello /
-    # the AC HTTP auth). An EXISTING '0000' credential still auth-matches (a
-    # legacy field device keeps working) but is flagged needs-provisioning.
-    # No tracking= here: the endpoint is not a mail.thread; the hosts post audit
-    # notes through the mixin's action_ws_* / _ws_check_hello.
+    # Empty, never 0000, for a new device: 0000 is no key. The short key names the
+    # public channel of the device and is its key over HTTP (Access Control).
     key = fields.Char(
         size=4,
         index=True,
         default=False,
-        help="Security key for device authentication - the channel credential "
-        "the device presents on the real-time connection. Blank or 0000 = "
-        "not securely provisioned.",
+        help="Short key the device gives when it reports without a real-time "
+        "connection. Blank or 0000 = the device is not protected yet. The "
+        "real-time connection has a key of its own, which a person approves.",
     )
     ws_needs_provisioning = fields.Boolean(
         string="Needs provisioning",
         compute="_compute_ws_needs_provisioning",
         search="_search_ws_needs_provisioning",
-        help="The device has no secure key yet (blank or the insecure 0000 "
-        "placeholder). Re-key it so it presents a real generated credential. "
-        "Computed from the key of the connection, not stored.",
+        help="The device has no short key yet (blank or 0000), so what it reports "
+        "without a real-time connection is not protected. Computed from the short "
+        "key, not stored.",
     )
 
     # The keys themselves are in polimex.ws.identity. There is no field here
@@ -89,9 +71,9 @@ class PolimexWsEndpoint(models.Model):
         compute="_compute_ws_key_state",
         search="_search_ws_key_state",
         compute_sudo=True,
-        help="Whether a person approved the device's own key. A device with newer "
-        "firmware works only after that; one with older firmware has no key of "
-        "its own. Computed from the key record of the device, not stored.",
+        help="Whether a person approved the device's own key. The device works "
+        "in real time only after that. Computed from the key record of the "
+        "device, not stored.",
     )
     ws_check_code = fields.Char(
         string="Check Code",
@@ -124,6 +106,14 @@ class PolimexWsEndpoint(models.Model):
         help="The device calls without https, so its secure key cannot be taken. "
         "Computed from the key record of the device, not stored.",
     )
+    ws_other_version = fields.Boolean(
+        string="Firmware Does Not Match",
+        compute="_compute_ws_key_state",
+        compute_sudo=True,
+        help="The device calls with a firmware that does not match this Odoo and is "
+        "not let in: update its firmware, or Odoo when the firmware is already the "
+        "newest one. Computed from the key record of the device, not stored.",
+    )
 
     @api.depends("serial", "ws_last_seen")
     def _compute_ws_key_state(self):
@@ -137,15 +127,11 @@ class PolimexWsEndpoint(models.Model):
                 rec.ws_key_state = "waiting" if waiting else "none"
             rec.ws_check_code = identity._check_code() if waiting else False
             rec.ws_key_conflict = waiting and identity.pending_conflict
-            refused = identity._is_refused()
-            rec.ws_wrong_key = bool(
-                refused and identity.device_secret and identity.wrong_key_since
-            )
-            rec.ws_open_connection = bool(
-                refused
-                and rec.ws_key_state == "none"
-                and identity.open_connection_since
-            )
+            reason = identity._refused_now_for()
+            rec.ws_wrong_key = reason == "wrong_key"
+            # A key that waits for approval is what the device needs now.
+            rec.ws_open_connection = reason == "open_connection" and not waiting
+            rec.ws_other_version = reason == "other_version" and not waiting
 
     def _search_ws_key_state(self, operator, value):
         if operator != "in":
@@ -183,14 +169,17 @@ class PolimexWsEndpoint(models.Model):
         """One device has one key and one connection for the whole database. A
         person may take part in it only when every record of the device is in
         their companies. Asked about the person also when the code works with
-        elevated rights for them. A record the system wrote down by itself and
-        nobody has switched on yet belongs to no company's people."""
+        elevated rights for them. A record the system wrote down by itself, for
+        a device whose key nobody has approved, belongs to no company's people."""
         if not is_person(self.env.user):
             return
         companies = self.env["res.company"].sudo()
+        approved = bool(self._ws_identity().device_secret)
         for hosts in self._ws_hosts():
             if "company_id" in hosts._fields:
-                taken = hosts.filtered(lambda h: h.active or is_person(h.create_uid))
+                taken = hosts.filtered(
+                    lambda h: approved or h.active or is_person(h.create_uid)
+                )
                 companies |= taken.company_id
         if companies - self.env.user.sudo().company_ids:
             raise AccessError(
@@ -310,7 +299,7 @@ class PolimexWsEndpoint(models.Model):
         return insecure if needs else (["!"] + insecure)
 
     # ------------------------------------------------------------------
-    # Real-time presence / anti-replay / anti-flood (shared across the hosts).
+    # Presence and refused messages, shared by the hosts.
     # The compute/search behind ws_online lives in polimex.ws.mixin.
     # ------------------------------------------------------------------
     ws_enabled = fields.Boolean(
@@ -322,7 +311,7 @@ class PolimexWsEndpoint(models.Model):
         string="Protocol Version",
         readonly=True,
         copy=False,
-        help="Real-time protocol version negotiated on the last connection.",
+        help="Version of the real-time protocol the device last connected with.",
     )
     ws_last_seen = fields.Datetime(
         string="Last Real-time Activity",
@@ -358,27 +347,12 @@ class PolimexWsEndpoint(models.Model):
         copy=False,
         help="When the first message with a wrong key of the current count came.",
     )
-    # Anti-replay watermark for the secure hello: the highest `n`
-    # (boot_count*65536 + seq) this device has proven; a hello with
-    # n <= ws_last_n is a replay and is refused.
-    # Whole numbers kept as a Float: an Integer column ends at 2^31, which a
-    # device passes at its 32768th restart; a double is exact up to 2^53 and
-    # the largest n is 2^48.
-    ws_last_n = fields.Float(
-        string="Last Proven Connection Number",
-        copy=False,
-        default=0,
-        help="Number of the last connection the device proved with its "
-        "firmware. A connection with this number or a lower one is a "
-        "replay and is refused.",
-    )
 
     @api.model
     def _ws_get_or_create(self, serial):
         """Return the single endpoint for ``serial``, creating it if absent.
-        Race-safe: a concurrent create that wins the UNIQUE(serial) is caught
-        and the winner is re-read. Called from the host create/write overrides
-        so one serial maps to exactly one endpoint (the double-key fix)."""
+        When another transaction creates it at the same moment, that one is
+        taken."""
         endpoint = self.sudo().search([("serial", "=", serial)], limit=1)
         if endpoint:
             return endpoint

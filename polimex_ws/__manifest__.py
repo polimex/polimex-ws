@@ -1,10 +1,10 @@
 # Polimex Holding Ltd. - https://polimex.co
 {
     "name": "Polimex Secure WebSocket Transport",
-    "summary": "Shared secure-websocket transport base (device hello/HMAC auth, "
-    "anti-replay, TOFU re-key, bus publish and tunnel ingress) reused "
-    "by hr_rfid Access Control and Polimex IoT.",
-    "version": "19.0.1.8.0",
+    "summary": "The real-time connection of Polimex devices to Odoo: a key of "
+    "its own for each device, approved by a person, and signed messages. Shared "
+    "by Access Control and IoT.",
+    "version": "19.0.1.9.0",
     "category": "Technical",
     "author": "Polimex Dev Team",
     "website": "https://polimex.co",

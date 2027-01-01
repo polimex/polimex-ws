@@ -1,7 +1,7 @@
 # Polimex Holding Ltd. - https://polimex.co
 from odoo import models
 
-from .ws_proto4 import WS_UNKNOWN_KEY, WS_VERDICT_KEY
+from .ws_channel import WS_UNKNOWN_KEY, WS_VERDICT_KEY
 
 
 class IrWebsocket(models.AbstractModel):
