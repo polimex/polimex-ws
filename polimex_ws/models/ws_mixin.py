@@ -848,6 +848,7 @@ class PolimexWsMixin(models.AbstractModel):
         if data.get("hw"):
             rec.hw_version = str(data["hw"])[:6]
         rec.ws_proto = data.get("v") or WS_PROTO_VERSION
+        rec._ws_take_health(data.get("health"), hello=True)
         rec._ws_on_hello_extra(data)
         rec.ws_provision_pending = False
 
@@ -855,7 +856,41 @@ class PolimexWsMixin(models.AbstractModel):
         """Heartbeat: presence is already stamped by the dispatcher's
         _ws_touch(); the branch may pre-provision from the body."""
         self.ensure_one()
+        self._ws_take_health(data.get("health"))
         self.sudo()._ws_on_hb_extra(data)
+
+    def _ws_take_health(self, health, hello=False):
+        """Keep the ``health`` object of a message of this device. Anything that
+        is not one is passed over: the message it came with is still good.
+        With ``hello`` what is left out is not known for this start, the whole
+        object too; what the device did by itself stays written down."""
+        self.ensure_one()
+        endpoint = self._ws_endpoint()
+        if not isinstance(health, dict):
+            if health is not None:
+                _logger.debug(
+                    "WS: %s tells of its health with a %s that is not read",
+                    endpoint.serial,
+                    type(health).__name__,
+                )
+            health = {}
+        event = endpoint._ws_keep_health(health, hello)
+        if event:
+            # Every app of the device, whichever of them got the message: the
+            # others will find the event written down already.
+            for host in endpoint._ws_hosts_in_use():
+                # One that fails does not take away what is written down.
+                host._ws_shielded(
+                    lambda _data, host=host: host._ws_on_health_event(event),
+                    {"t": "health"},
+                    "What the device did by itself could not be processed",
+                )
+
+    def _ws_on_health_event(self, event):
+        """Branch action for something the device did by itself: the values
+        just written down (``ws_stall_*`` or ``ws_rollback_*``). Called once
+        for an event, however many times the device repeats it."""
+        return
 
     # ------------------------------------------------------------------
     # --- hooks --- (per-branch; base defaults are the IoT-lean behaviour,

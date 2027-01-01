@@ -95,7 +95,10 @@ class PolimexWsMixin(models.AbstractModel):
         """A key approved for a record that is gone was approved for that
         record: one that takes the serial number after it starts without."""
         identity = self._ws_identity()
-        if identity.device_secret and sum(map(len, self._ws_hosts())) == 1:
+        if (
+            identity.device_secret
+            and sum(map(len, self._ws_endpoint()._ws_hosts())) == 1
+        ):
             identity._forget()
 
     def write(self, vals):
@@ -127,12 +130,11 @@ class PolimexWsMixin(models.AbstractModel):
         """A note on every record of the device in use: the people of each app
         look at their own. In the language of its company - what arrives over
         the connection has none. ``text`` gives the note for an environment."""
-        for hosts in self._ws_hosts():
-            for rec in hosts.filtered("active"):
-                company = rec.company_id if "company_id" in rec._fields else None
-                lang = company.partner_id.lang if company else None
-                rec = rec.with_context(lang=lang)
-                rec.message_post(body=text(rec.env))
+        for rec in self._ws_endpoint()._ws_hosts_in_use():
+            company = rec.company_id if "company_id" in rec._fields else None
+            lang = company.partner_id.lang if company else None
+            rec = rec.with_context(lang=lang)
+            rec.message_post(body=text(rec.env))
 
     def action_ws_allow(self):
         """Approve the key the device sent. The code the person saw comes in
@@ -413,7 +415,7 @@ class PolimexWsMixin(models.AbstractModel):
         if not proto4.valid_nonce(nonce):
             self._ws_warn_refused("WS: hello of %s refused - no valid nonce", serial)
             return REFUSED_AUTH
-        if not any(True in hosts.mapped("active") for hosts in self._ws_hosts()):
+        if not any(self._ws_endpoint()._ws_hosts_in_use()):
             _logger.info("WS: hello of %s refused - its record is archived", serial)
             return SWITCHED_OFF
         identity = self._ws_identity()
@@ -439,9 +441,6 @@ class PolimexWsMixin(models.AbstractModel):
             )
             return REFUSED_AUTH
         return None
-
-    def _ws_hosts(self):
-        return self._ws_endpoint()._ws_hosts()
 
     def _ws_note_wrong_key(self):
         """Tell the people once, until the device connects again: it calls

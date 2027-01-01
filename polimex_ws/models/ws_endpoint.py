@@ -174,6 +174,11 @@ class PolimexWsEndpoint(models.Model):
         for hosts in self._ws_host_models():
             yield hosts.search([("endpoint_id", "in", self.ids)])
 
+    def _ws_hosts_in_use(self):
+        """Each record of the device that is not archived, in every app."""
+        for hosts in self._ws_hosts():
+            yield from hosts.filtered("active")
+
     def _ws_check_companies(self):
         """One device has one key and one connection for the whole database. A
         person may take part in it only when every record of the device is in

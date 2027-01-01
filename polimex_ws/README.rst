@@ -69,7 +69,9 @@ Usage
 Nothing is done here by hand. A module or an IoT gateway with the real-time
 channel switched on (on its record in the Access Control or the IoT app)
 connects by itself; its record there shows whether it is online and when it
-was last heard. A device whose
+was last heard. A device with newer firmware also says since when it has been
+running, why it last restarted, which exact firmware it has and how much memory it
+has left; this is shown on its record. A device whose
 messages keep coming with a wrong key is refused, and the administrators are
 told once.
 

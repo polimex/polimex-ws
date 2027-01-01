@@ -7,7 +7,7 @@ msgstr ""
 "Project-Id-Version: Odoo Server 19.0\n"
 "Report-Msgid-Bugs-To: \n"
 "POT-Creation-Date: 2026-12-14 09:54+0000\n"
-"PO-Revision-Date: 2026-12-23 13:04\n"
+"PO-Revision-Date: 2027-01-01 12:10\n"
 "Last-Translator: \n"
 "Language-Team: \n"
 "Language: bg\n"
@@ -50,6 +50,11 @@ msgstr ""
 "зад офис рутер, това е адресът на офиса."
 
 #. module: polimex_ws
+#: model:ir.model.fields.selection,name:polimex_ws.selection__polimex_ws_endpoint__ws_restart_reason__other
+msgid "Another reason"
+msgstr "Друга причина"
+
+#. module: polimex_ws
 #: model:ir.model.fields.selection,name:polimex_ws.selection__polimex_ws_endpoint__ws_key_state__allowed
 msgid "Approved"
 msgstr "Разрешен"
@@ -63,6 +68,16 @@ msgstr "Разрешен от"
 #: model:ir.model.fields,field_description:polimex_ws.field_polimex_ws_identity__allowed_at
 msgid "Approved On"
 msgstr "Разрешен на"
+
+#. module: polimex_ws
+#: model:ir.model.fields,field_description:polimex_ws.field_polimex_ws_endpoint__ws_image_code
+msgid "Build Code"
+msgstr "Код на изданието"
+
+#. module: polimex_ws
+#: model:ir.model.fields,field_description:polimex_ws.field_polimex_ws_endpoint__ws_rollback_image_code
+msgid "Build Code It Left"
+msgstr "Код на напуснатото издание"
 
 #. module: polimex_ws
 #: model:ir.model.fields,field_description:polimex_ws.field_polimex_ws_endpoint__ws_wrong_key
@@ -116,9 +131,28 @@ msgid "Display Name"
 msgstr "Име за показване"
 
 #. module: polimex_ws
+#: model:ir.model.fields.selection,name:polimex_ws.selection__polimex_ws_endpoint__ws_restart_reason__fault
+msgid "Fault in the program"
+msgstr "Грешка в програмата"
+
+#. module: polimex_ws
+#: model:ir.model.fields,field_description:polimex_ws.field_polimex_ws_endpoint__ws_image
+msgid "Firmware Build"
+msgstr "Издание на фърмуера"
+
+#. module: polimex_ws
 #: model:ir.model.fields,help:polimex_ws.field_polimex_ws_identity__hw_version
 msgid "Hardware model the device gave, e.g. 100.1."
 msgstr "Хардуерният модел, подаден от устройството, напр. 100.1."
+
+#. module: polimex_ws
+#: model:ir.model.fields,help:polimex_ws.field_polimex_ws_endpoint__ws_stall_seconds
+msgid ""
+"How long the device had not been asking its controllers before it restarted "
+"by itself, in seconds."
+msgstr ""
+"Колко време устройството не е отправяло заявки към контролерите си, преди да"
+" се е рестартирало само, в секунди."
 
 #. module: polimex_ws
 #: model:ir.model.fields,help:polimex_ws.field_polimex_ws_endpoint__ws_auth_fail_count
@@ -130,6 +164,15 @@ msgstr ""
 "Колко съобщения в реално време са пристигнали с грешен ключ в рамките на "
 "една минута от посоченото по-долу време; след тази минута броячът започва "
 "отначало. Администраторите се уведомяват веднъж, когато те са твърде много."
+
+#. module: polimex_ws
+#: model:ir.model.fields,help:polimex_ws.field_polimex_ws_endpoint__ws_start_count
+msgid ""
+"How many times the device has started since its power was switched on. 1 "
+"means it has not restarted. 0 when it does not know the number."
+msgstr ""
+"Колко пъти устройството се е стартирало след включване на захранването му. 1"
+" означава, че не е рестартирано. 0, когато не знае броя."
 
 #. module: polimex_ws
 #: model:ir.model.fields,field_description:polimex_ws.field_ir_websocket__id
@@ -150,6 +193,11 @@ msgid "Key"
 msgstr "Ключ"
 
 #. module: polimex_ws
+#: model:ir.model.fields,field_description:polimex_ws.field_polimex_ws_endpoint__ws_memory_block
+msgid "Largest Free Block (bytes)"
+msgstr "Най-голям свободен блок (байта)"
+
+#. module: polimex_ws
 #: model:ir.model.fields,field_description:polimex_ws.field_polimex_ws_identity__last_counter
 msgid "Last Counter"
 msgstr "Последен брояч"
@@ -168,6 +216,11 @@ msgstr "Последен потвърден номер на връзката"
 #: model:ir.model.fields,field_description:polimex_ws.field_polimex_ws_endpoint__ws_last_seen
 msgid "Last Real-time Activity"
 msgstr "Последна активност в реално време"
+
+#. module: polimex_ws
+#: model:ir.model.fields,field_description:polimex_ws.field_polimex_ws_endpoint__ws_restart_reason
+msgid "Last Restart"
+msgstr "Последен рестарт"
 
 #. module: polimex_ws
 #: model:ir.model.fields,field_description:polimex_ws.field_polimex_ws_endpoint__write_uid
@@ -196,6 +249,11 @@ msgid "Last time the device sent anything over the real-time link."
 msgstr ""
 "Последния път, когато устройството е изпратило нещо по връзката в реално "
 "време."
+
+#. module: polimex_ws
+#: model:ir.model.fields,field_description:polimex_ws.field_polimex_ws_endpoint__ws_memory_lowest
+msgid "Lowest Free Memory (bytes)"
+msgstr "Най-малко свободна памет (байта)"
 
 #. module: polimex_ws
 #: model:ir.model.fields,field_description:polimex_ws.field_polimex_ws_identity__hw_version
@@ -306,6 +364,11 @@ msgstr ""
 "сериен номер)"
 
 #. module: polimex_ws
+#: model:ir.model.fields.selection,name:polimex_ws.selection__polimex_ws_endpoint__ws_restart_reason__power
+msgid "Power was switched on"
+msgstr "Включено захранване"
+
+#. module: polimex_ws
 #: model:ir.model.fields,field_description:polimex_ws.field_polimex_ws_endpoint__ws_proto
 msgid "Protocol Version"
 msgstr "Версия на протокола"
@@ -385,6 +448,36 @@ msgid "Refused Since"
 msgstr "Отхвърляни от"
 
 #. module: polimex_ws
+#: model:ir.model.fields,field_description:polimex_ws.field_polimex_ws_endpoint__ws_restart_code
+msgid "Restart Code"
+msgstr "Код на рестарта"
+
+#. module: polimex_ws
+#: model:ir.model.fields,field_description:polimex_ws.field_polimex_ws_endpoint__ws_stall_at
+msgid "Restarted by Itself"
+msgstr "Рестартиран сам"
+
+#. module: polimex_ws
+#: model:ir.model.fields.selection,name:polimex_ws.selection__polimex_ws_endpoint__ws_restart_reason__asked
+msgid "Restarted by command or by its own program"
+msgstr "Рестартиран с команда или от собствената си програма"
+
+#. module: polimex_ws
+#: model:ir.model.fields,field_description:polimex_ws.field_polimex_ws_endpoint__ws_stall_number
+msgid "Restarts by Itself"
+msgstr "Пореден рестарт"
+
+#. module: polimex_ws
+#: model:ir.model.fields,field_description:polimex_ws.field_polimex_ws_endpoint__ws_rollback_at
+msgid "Returned to Previous Firmware"
+msgstr "Върнат предишен фърмуер"
+
+#. module: polimex_ws
+#: model:ir.model.fields,field_description:polimex_ws.field_polimex_ws_endpoint__ws_started_at
+msgid "Running Since"
+msgstr "Работи от"
+
+#. module: polimex_ws
 #: model:ir.model.fields,field_description:polimex_ws.field_polimex_ws_endpoint__ws_key_state
 msgid "Secure Key"
 msgstr "Защитен ключ"
@@ -432,6 +525,24 @@ msgstr "Сесиен ключ"
 #: model:ir.model.fields,field_description:polimex_ws.field_polimex_ws_endpoint__ws_provision_pending
 msgid "Settings Pending Delivery"
 msgstr "Настройки, чакащи доставка"
+
+#. module: polimex_ws
+#: model:ir.model.fields,help:polimex_ws.field_polimex_ws_endpoint__ws_image_code
+msgid ""
+"Short code of the firmware file. Two devices with the same code run the very"
+" same firmware."
+msgstr ""
+"Кратък код на файла с фърмуера. Две устройства с един и същ код работят с "
+"напълно еднакъв фърмуер."
+
+#. module: polimex_ws
+#: model:ir.model.fields,help:polimex_ws.field_polimex_ws_endpoint__ws_rollback_image_code
+msgid ""
+"Short code of the firmware the device left when it went back to the previous"
+" one."
+msgstr ""
+"Кратък код на фърмуера, от който устройството се е отказало, когато се е "
+"върнало към предишния."
 
 #. module: polimex_ws
 #: model:ir.model.fields,help:polimex_ws.field_polimex_ws_endpoint__ws_check_code
@@ -484,6 +595,21 @@ msgstr ""
 "допуска: устройството е било нулирано или заменено, или нещо друго използва "
 "неговия номер. Изчислява се от записа на ключа на устройството и не се "
 "съхранява."
+
+#. module: polimex_ws
+#: model:ir.model.fields,field_description:polimex_ws.field_polimex_ws_endpoint__ws_start_count
+msgid "Starts Since Power-On"
+msgstr "Стартирания от включването на захранването"
+
+#. module: polimex_ws
+#: model:ir.model.fields,field_description:polimex_ws.field_polimex_ws_endpoint__ws_health_at
+msgid "Status Received"
+msgstr "Състояние получено на"
+
+#. module: polimex_ws
+#: model:ir.model.fields.selection,name:polimex_ws.selection__polimex_ws_endpoint__ws_restart_reason__low_voltage
+msgid "Supply voltage too low"
+msgstr "Ниско захранващо напрежение"
 
 #. module: polimex_ws
 #: model:ir.model.fields,help:polimex_ws.field_polimex_ws_identity__device_secret
@@ -597,12 +723,39 @@ msgid "The device with this serial number belongs to another company."
 msgstr "Устройството с този сериен номер принадлежи на друга фирма."
 
 #. module: polimex_ws
+#: model:ir.model.fields,help:polimex_ws.field_polimex_ws_endpoint__ws_image
+msgid ""
+"The exact firmware that runs on the device, e.g. iCON1XX-100.1 v2.0 "
+"(g1f8c3f8)."
+msgstr ""
+"Точният фърмуер, който работи на устройството, напр. iCON1XX-100.1 v2.0 "
+"(g1f8c3f8)."
+
+#. module: polimex_ws
 #: model:ir.model.fields,help:polimex_ws.field_polimex_ws_identity__pending_secret
 msgid ""
 "The key the device sent, until a person approves it. Closed to everyone."
 msgstr ""
 "Ключът, изпратен от устройството, докато човек не го разреши. Затворен за "
 "всички."
+
+#. module: polimex_ws
+#: model:ir.model.fields,help:polimex_ws.field_polimex_ws_endpoint__ws_memory_lowest
+msgid ""
+"The least free memory the device has had since it started, in bytes. 0 when "
+"it does not know it."
+msgstr ""
+"Най-малкият обем свободна памет, който устройството е имало от стартирането "
+"си, в байтове. 0, когато не го знае."
+
+#. module: polimex_ws
+#: model:ir.model.fields,help:polimex_ws.field_polimex_ws_endpoint__ws_restart_code
+msgid ""
+"The number the device gives for its last restart (the reset reason of ESP-"
+"IDF), for the technical support. 0 when it does not know it."
+msgstr ""
+"Номерът, който устройството подава за последния си рестарт (причината за "
+"нулиране от ESP-IDF), за техническата поддръжка. 0, когато не го знае."
 
 #. module: polimex_ws
 #: model:ir.model.fields,help:polimex_ws.field_polimex_ws_identity__allowed_by_id
@@ -635,6 +788,18 @@ msgstr "Защитеният ключ на устройството беше р�
 #: code:addons/polimex_ws/models/ws_endpoint.py:0
 msgid "The serial number is set on the record of the device."
 msgstr "Серийният номер се задава в записа на устройството."
+
+#. module: polimex_ws
+#: model:ir.model.fields,help:polimex_ws.field_polimex_ws_endpoint__ws_memory_block
+msgid ""
+"The smallest size the largest free piece of memory has had since the device "
+"started, in bytes. It is measured at certain moments only, so it may be "
+"above the lowest free memory. 0 when it does not know it."
+msgstr ""
+"Най-малкият размер, който най-големият свободен блок памет е имал от "
+"стартирането на устройството, в байтове. Измерва се само в определени "
+"моменти, затова може да е по-голям от най-малкия обем свободна памет. 0, "
+"когато не го знае."
 
 #. module: polimex_ws
 #: model:ir.model.constraint,message:polimex_ws.constraint_polimex_ws_identity_endpoint_uniq
@@ -688,6 +853,42 @@ msgid "When a person approved the key this device connects with."
 msgstr "Кога човек е разрешил ключа, с който това устройство се свързва."
 
 #. module: polimex_ws
+#: model:ir.model.fields,help:polimex_ws.field_polimex_ws_endpoint__ws_stall_at
+msgid ""
+"When the device last restarted by itself because it had stopped asking its "
+"controllers."
+msgstr ""
+"Кога устройството за последно се е рестартирало само, защото е спряло да "
+"отправя заявки към контролерите си."
+
+#. module: polimex_ws
+#: model:ir.model.fields,help:polimex_ws.field_polimex_ws_endpoint__ws_started_at
+msgid ""
+"When the device last started, worked out from how long it says it has been "
+"running."
+msgstr ""
+"Кога устройството се е стартирало за последно, изчислено въз основа на "
+"времето, през което то съобщава, че работи."
+
+#. module: polimex_ws
+#: model:ir.model.fields,help:polimex_ws.field_polimex_ws_endpoint__ws_health_at
+msgid ""
+"When the device last told about its own status. Empty when its firmware does"
+" not send it."
+msgstr ""
+"Кога устройството за последно е съобщило за собственото си състояние. "
+"Празно, когато фърмуерът му не изпраща тази информация."
+
+#. module: polimex_ws
+#: model:ir.model.fields,help:polimex_ws.field_polimex_ws_endpoint__ws_rollback_at
+msgid ""
+"When the device last went back to its previous firmware by itself, after the"
+" newer one had failed several times."
+msgstr ""
+"Кога устройството за последно се е върнало само към предишния си фърмуер, "
+"след като по-новият е отказал няколко пъти."
+
+#. module: polimex_ws
 #: model:ir.model.fields,help:polimex_ws.field_polimex_ws_identity__pending_since
 msgid "When the device sent the key that waits for approval."
 msgstr "Кога устройството е изпратило ключа, който чака разрешение."
@@ -730,6 +931,27 @@ msgstr ""
 "удостоверяване на устройството, защита от повторно изпращане (replay), TOFU "
 "смяна на ключа, публикуване в шината и входящ трафик на тунела), използвана "
 "от hr_rfid Контрол на достъпа и Polimex IoT."
+
+#. module: polimex_ws
+#: model:ir.model.fields,help:polimex_ws.field_polimex_ws_endpoint__ws_stall_number
+msgid "Which restart of this kind in a row the last one was."
+msgstr "Кой пореден рестарт от този вид е бил последният."
+
+#. module: polimex_ws
+#: model:ir.model.fields,help:polimex_ws.field_polimex_ws_endpoint__ws_restart_reason
+msgid ""
+"Why the device last started. Supply voltage too low points to its power "
+"supply; a fault in the program is for the technical support. Computed from "
+"the restart code, not stored."
+msgstr ""
+"Защо устройството се е стартирало за последно. „Ниско захранващо напрежение“"
+" насочва към захранването му; грешка в програмата е за техническата "
+"поддръжка. Изчислява се от кода на рестарта, не се съхранява."
+
+#. module: polimex_ws
+#: model:ir.model.fields,field_description:polimex_ws.field_polimex_ws_endpoint__ws_stall_seconds
+msgid "Without Asking Controllers (seconds)"
+msgstr "Без заявки към контролерите (секунди)"
 
 #. module: polimex_ws
 #: model:ir.model.fields,field_description:polimex_ws.field_polimex_ws_identity__wrong_key_since
